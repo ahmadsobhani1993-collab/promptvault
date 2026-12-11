@@ -214,8 +214,24 @@ const fetchArticles = cache(async (take: number, tagFa?: string, excludeTagFa?: 
   prisma.article.findMany({
     where: {
       status: 'PUBLISHED',
-      ...(tagFa ? { tagFa } : {}),
-      ...(excludeTagFa ? { NOT: { tagFa: excludeTagFa } } : {}),
+      ...(tagFa
+        ? {
+            OR: [
+              { tagFa },
+              ...(tagFa === 'اخبار' ? [{ tagEn: 'News' }] : []),
+            ],
+          }
+        : {}),
+      ...(excludeTagFa
+        ? {
+            NOT: {
+              OR: [
+                { tagFa: excludeTagFa },
+                ...(excludeTagFa === 'اخبار' ? [{ tagEn: 'News' }] : []),
+              ],
+            },
+          }
+        : {}),
     },
     take,
     orderBy: { createdAt: 'desc' },

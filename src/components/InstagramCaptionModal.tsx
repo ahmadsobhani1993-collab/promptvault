@@ -92,7 +92,7 @@ export default function InstagramCaptionModal({ sourceText, locale = 'fa' }: Pro
 
           {caption && (
             <div className="mt-4 rounded-xl border border-white/10 bg-black/50 p-3">
-              <div className="flex items-center justify-between border-b border-white/10 pb-2">
+              <div className="flex items-center justify-between border-b border-line pb-2">
                 <span className="text-[11px] font-bold text-pink-400">
                   {isEn ? 'Generated Caption:' : 'کپشن تولید شده:'}
                 </span>

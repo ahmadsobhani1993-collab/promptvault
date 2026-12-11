@@ -2,6 +2,20 @@ const ARVAN_WEBSITE_HOST = 'https://promptfa.s3-website.eu-west1.arvanstorage.ir
 const ARVAN_RAW_HOST = 'https://promptfa.s3.eu-west1.arvanstorage.ir'
 const ARVAN_RAW_S3 = 'promptfa.s3.eu-west1.arvanstorage.ir'
 const VIDEO_FILE = /\.(mp4|webm|ogg|ogv|mov)(?:[?#].*)?$/i
+const NEXT_IMAGE_HOSTS = new Set([
+  'promptfa.s3-website.eu-west1.arvanstorage.ir',
+  ARVAN_RAW_S3,
+  'platform.theverge.com',
+])
+
+export function canOptimizeImage(url: string): boolean {
+  try {
+    const parsed = new URL(url)
+    return NEXT_IMAGE_HOSTS.has(parsed.hostname)
+  } catch {
+    return url.startsWith('/') && !url.startsWith('//')
+  }
+}
 
 function cloudinaryUrlToArvan(url: URL): string {
   const uploadIndex = url.pathname.indexOf('/upload/')

@@ -14,6 +14,7 @@ import feedparser
 from datetime import datetime
 from bs4 import BeautifulSoup
 from supabase import create_client
+from urllib.parse import urljoin, urlparse
 
 # ---  ---
 SUPABASE_URL = os.getenv('SUPABASE_URL', '')
@@ -53,15 +54,15 @@ GEMINI_KEYS = load_gemini_keys()
 
 FEEDS = [
   #  (News)
-  {'name': 'TechCrunch', 'url': 'https://techcrunch.com/category/artificial-intelligence/feed/', 'tagFa': '', 'tagEn': 'News'},
-  {'name': 'The Verge', 'url': 'https://www.theverge.com/rss/ai-artificial-intelligence/index.xml', 'tagFa': '', 'tagEn': 'News'},
-  {'name': 'The Rundown', 'url': 'https://www.therundown.ai/feed', 'tagFa': '', 'tagEn': 'News'},
-  {'name': 'Bens Bites', 'url': 'https://www.bensbites.co/feed', 'tagFa': '', 'tagEn': 'News'},
+  {'name': 'TechCrunch', 'url': 'https://techcrunch.com/category/artificial-intelligence/feed/', 'tagFa': 'اخبار', 'tagEn': 'News'},
+  {'name': 'The Verge', 'url': 'https://www.theverge.com/rss/ai-artificial-intelligence/index.xml', 'tagFa': 'اخبار', 'tagEn': 'News'},
+  {'name': 'The Rundown', 'url': 'https://www.therundown.ai/feed', 'tagFa': 'اخبار', 'tagEn': 'News'},
+  {'name': 'Bens Bites', 'url': 'https://www.bensbites.co/feed', 'tagFa': 'اخبار', 'tagEn': 'News'},
   #  (Articles)
-  {'name': 'VentureBeat', 'url': 'https://venturebeat.com/category/ai/feed/', 'tagFa': '', 'tagEn': 'Articles'},
-  {'name': 'Ars Technica', 'url': 'https://arstechnica.com/tag/ai/feed/', 'tagFa': '', 'tagEn': 'Articles'},
-  {'name': 'Maginative', 'url': 'https://www.maginative.com/rss/', 'tagFa': '', 'tagEn': 'Articles'},
-  {'name': 'Prompt Engineering Daily', 'url': 'https://feed.bitefeed.co/prompt-engineering-daily', 'tagFa': '', 'tagEn': 'Articles'}
+  {'name': 'VentureBeat', 'url': 'https://venturebeat.com/category/ai/feed/', 'tagFa': 'مقالات', 'tagEn': 'Articles'},
+  {'name': 'Ars Technica', 'url': 'https://arstechnica.com/tag/ai/feed/', 'tagFa': 'مقالات', 'tagEn': 'Articles'},
+  {'name': 'Maginative', 'url': 'https://www.maginative.com/rss/', 'tagFa': 'مقالات', 'tagEn': 'Articles'},
+  {'name': 'Prompt Engineering Daily', 'url': 'https://feed.bitefeed.co/prompt-engineering-daily', 'tagFa': 'مقالات', 'tagEn': 'Articles'}
 ]
 
 def call_gemini_cascade(title, body):
@@ -172,6 +173,39 @@ def clean_html(text):
   soup = BeautifulSoup(text, 'html.parser')
   return soup.get_text().strip()
 
+def fetch_full_article(page_url, feed_url):
+  feed_host = (urlparse(feed_url).hostname or '').removeprefix('www.')
+  current_url = page_url
+
+  try:
+    for redirects in range(3):
+      page = urlparse(current_url)
+      page_host = (page.hostname or '').removeprefix('www.')
+      if page.scheme != 'https' or not (
+        page_host == feed_host or page_host.endswith('.' + feed_host)
+      ):
+        print(f"  Article page URL is outside its publisher: {current_url}")
+        return ''
+
+      res = requests.get(current_url, headers={'User-Agent': 'PromptsFA-NewsBot/1.0'}, timeout=12, allow_redirects=False)
+      if res.status_code < 300 or res.status_code >= 400:
+        break
+      location = res.headers.get('Location')
+      if not location or redirects >= 2:
+        print(f"  Article page redirect could not be followed: {page_url}")
+        return ''
+      current_url = urljoin(current_url, location)
+
+    if res.status_code < 200 or res.status_code >= 300:
+      print(f"  Article page unavailable ({res.status_code}): {page_url}")
+      return ''
+    soup = BeautifulSoup(res.text, 'html.parser')
+    article = soup.find('article') or soup.find('main') or soup.body
+    return article.get_text(' ', strip=True) if article else ''
+  except requests.RequestException as error:
+    print(f"  Could not fetch full article: {error}")
+    return ''
+
 def run():
   print(f"[{datetime.now()}]    {len(GEMINI_KEYS)}     ...")
   for src in FEEDS:
@@ -191,10 +225,19 @@ def run():
           continue
 
         raw_body = entry.get('summary', '') or entry.get('description', '')
+        has_full_article = False
         if 'content' in entry and len(entry.content) > 0:
           raw_body = entry.content[0].get('value', raw_body)
+          has_full_article = True
         body = clean_html(raw_body)
-        if len(body) < 120:
+        page_url = entry.get('link', '')
+        if not has_full_article or len(body) < 4000:
+          full_article = fetch_full_article(page_url, src['url'])
+          if len(full_article) > len(body):
+            body = full_article
+            has_full_article = True
+        if not has_full_article or len(body) < 1200:
+          print(f"  Skipping: full article text is unavailable ({page_url})")
           continue
 
         print(f"  Gemini Cascade ({src['name']}): {title_en[:35]}...")
@@ -203,7 +246,6 @@ def run():
           print("     .")
           continue
 
-        page_url = entry.get('link', '')
         img_url = extract_image(entry, page_url)
         now = datetime.utcnow()
         date_str = now.strftime('%B %d, %Y')

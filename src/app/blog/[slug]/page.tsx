@@ -2,13 +2,14 @@ import Link from 'next/link'
 import { notFound } from 'next/navigation'
 import type { Metadata } from 'next'
 import { type Locale } from '@/lib/i18n'
-import { getArticleBySlug, L } from '@/lib/data'
+import { getArticleBySlug, getPrompts, L } from '@/lib/data'
 import { getRequestLocale } from '@/lib/request-locale'
 import { localizedPath } from '@/lib/locale-path'
 import ShareButtons from '@/components/share-buttons'
 import SafeImg from '@/components/safe-img'
 import { getImageUrl } from '@/lib/image-utils';
 import { articleContentToHtml } from '@/lib/article-content'
+import PromptCard from '@/components/prompt-card'
 
 export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }): Promise<Metadata> {
   const { slug } = await params
@@ -50,9 +51,11 @@ export default async function BlogDetailPage({ params }: { params: Promise<{ slu
   if (!a) notFound()
 
   const body = articleContentToHtml(locale === 'en' ? a.contentEn : a.contentFa)
+  const prompts = await getPrompts({ take: 4 })
   const title = L(locale, a.titleFa, a.titleEn)
   const description = L(locale, a.descFa, a.descEn)
-  const isNews = a.tagFa === 'اخبار'
+  const isNews = a.tagFa === 'اخبار' || a.tagEn === 'News'
+  const categoryLabel = isNews ? L(locale, 'اخبار هوش مصنوعی', 'AI news') : L(locale, a.tagFa, a.tagEn)
   const date = new Intl.DateTimeFormat(locale === 'fa' ? 'fa-IR' : 'en-US', {
     timeZone: 'Asia/Tehran',
     dateStyle: 'long',
@@ -67,7 +70,7 @@ export default async function BlogDetailPage({ params }: { params: Promise<{ slu
       </nav>
 
       <header className="mx-auto max-w-3xl text-center">
-        <span className="gold-badge">{isNews ? L(locale, 'اخبار هوش مصنوعی', 'AI news') : L(locale, a.tagFa, a.tagEn)}</span>
+        {categoryLabel.trim() && <span className="gold-badge">{categoryLabel}</span>}
         <h1 className="mt-5 font-display text-3xl font-extrabold leading-tight tracking-tight md:text-5xl">{title}</h1>
         <p className="mx-auto mt-5 max-w-2xl text-sm leading-8 text-ink-muted md:text-base">{description}</p>
         <div className="mt-5 flex items-center justify-center gap-2 text-xs text-ink-faint">
@@ -77,17 +80,43 @@ export default async function BlogDetailPage({ params }: { params: Promise<{ slu
         </div>
       </header>
 
-      <figure className="mx-auto mt-8 max-w-4xl overflow-hidden rounded-3xl border border-line/70 bg-surface shadow-2xl">
-        <SafeImg src={getImageUrl(a.img)} alt={title} className="aspect-[16/9] w-full object-cover" loading="eager" />
+      <figure className="article-image-frame group relative mx-auto mt-8 max-w-4xl overflow-hidden rounded-3xl border border-line bg-surface shadow-none">
+        <SafeImg
+          src={getImageUrl(a.img)}
+          alt={title}
+          className="aspect-[16/9] w-full object-cover"
+          sizes="(max-width: 896px) 100vw, 896px"
+          priority
+        />
+        <div
+          className={`absolute top-1/2 z-20 -translate-y-1/2 transition-all duration-300 ease-out max-md:translate-x-0 max-md:opacity-100 ${
+            locale === 'en'
+              ? 'left-3 -translate-x-3 opacity-0 group-hover:translate-x-0 group-hover:opacity-100 group-focus-within:translate-x-0 group-focus-within:opacity-100'
+              : 'right-3 translate-x-3 opacity-0 group-hover:translate-x-0 group-hover:opacity-100 group-focus-within:translate-x-0 group-focus-within:opacity-100'
+          }`}
+        >
+          <div className="rounded-2xl border border-white/25 bg-black/75 p-2 shadow-2xl shadow-black/50 backdrop-blur-xl">
+            <ShareButtons title={title} desc={description} locale={locale} vertical />
+          </div>
+        </div>
       </figure>
 
-      <div className="article-body mx-auto mt-10 max-w-3xl rounded-3xl border border-line/60 bg-surface/70 px-5 py-7 text-sm leading-8 text-ink-muted shadow-card md:px-10 md:py-10 md:text-base md:leading-9" dir={locale === 'fa' ? 'rtl' : 'ltr'}>
+      <div className="article-body mx-auto mt-10 max-w-3xl rounded-3xl border border-line bg-surface/70 px-5 py-7 text-sm leading-8 text-ink-muted shadow-[inset_0_1px_0_rgba(255,255,255,0.05)] md:px-10 md:py-10 md:text-base md:leading-9" dir={locale === 'fa' ? 'rtl' : 'ltr'}>
         {body ? <div dangerouslySetInnerHTML={{ __html: body }} /> : <p>{description}</p>}
       </div>
 
-      <div className="mx-auto mt-10 max-w-3xl border-t border-line/60 pt-6">
-        <ShareButtons title={title} desc={description} />
-      </div>
+      {prompts.length > 0 && (
+        <section className="mx-auto mt-12 max-w-5xl">
+          <h2 className="mb-5 text-xl font-bold text-ink">
+            {L(locale, 'پرامپت‌های منتخب', 'Featured prompts')}
+          </h2>
+          <div className="grid grid-cols-2 gap-4 sm:grid-cols-2 md:grid-cols-4">
+            {prompts.map((prompt) => (
+              <PromptCard key={prompt.id} prompt={prompt} locale={locale} hideStats />
+            ))}
+          </div>
+        </section>
+      )}
 
       <script
         type="application/ld+json"

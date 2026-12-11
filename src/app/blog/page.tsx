@@ -3,7 +3,7 @@ import { type Locale } from '@/lib/i18n'
 import { getArticles, L } from '@/lib/data'
 import { getRequestLocale } from '@/lib/request-locale'
 import { localizedPath } from '@/lib/locale-path'
-import Image from 'next/image'
+import SafeImg from '@/components/safe-img'
 import { getArticleCardImageUrl, shouldOptimizeArticleCardImage } from '@/lib/image-utils'
 
 export const dynamic = 'force-dynamic'
@@ -24,19 +24,19 @@ export default async function BlogPage() {
     <section className="container-app py-10 md:py-14">
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <p className="text-xs font-semibold uppercase tracking-[0.18em] text-gold-bright">{L(locale, 'دانشنامه PromptsFA', 'PromptsFA journal')}</p>
+          <p className="text-xs font-semibold uppercase tracking-[0.18em] text-[var(--bronze-text)]">{L(locale, 'دانشنامه PromptsFA', 'PromptsFA journal')}</p>
           <h1 className="mt-2 font-display text-3xl font-extrabold tracking-tight md:text-4xl">{L(locale, 'وبلاگ و آموزش', 'Blog and guides')}</h1>
         </div>
-        <Link href={localizedPath(locale, '/news')} className="btn-secondary text-xs">
+        <Link href={localizedPath(locale, '/news')} className="secondary-action rounded-xl border px-[18px] py-2 text-xs transition-colors">
           {L(locale, 'آخرین اخبار هوش مصنوعی', 'Latest AI news')} →
         </Link>
       </div>
 
       <div className="mt-8 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
         {articles.map((a) => (
-          <Link key={a.id} href={localizedPath(locale, '/blog/' + a.slug)} className="group card overflow-hidden transition-all duration-200 hover:-translate-y-1 hover:border-gold/40 hover:shadow-lg">
+          <Link key={a.id} href={localizedPath(locale, '/blog/' + a.slug)} className="content-card group block overflow-hidden rounded-2xl bg-[#14110d]">
             <div className="relative overflow-hidden">
-              <Image
+              <SafeImg
                 src={getArticleCardImageUrl(a.img, 600)}
                 alt={L(locale, a.titleFa, a.titleEn)}
                 width={600}
@@ -49,10 +49,17 @@ export default async function BlogPage() {
               />
             </div>
             <div className="flex min-h-40 flex-col p-4">
-              <span className="gold-badge self-start text-[10px]">{L(locale, a.tagFa, a.tagEn)}</span>
+              {!!L(locale, a.tagFa, a.tagEn).trim() && (
+                <span className="gold-badge self-start text-[10px]">{L(locale, a.tagFa, a.tagEn)}</span>
+              )}
               <h2 className="mt-3 line-clamp-2 font-display text-sm font-bold leading-6 md:text-[15px]">{L(locale, a.titleFa, a.titleEn)}</h2>
               <p className="mt-2 line-clamp-2 text-xs leading-5 text-ink-muted">{L(locale, a.descFa, a.descEn)}</p>
-              <span className="mt-auto pt-3 text-[11px] font-semibold text-gold-bright">{L(locale, 'ادامه مطلب', 'Read article')} →</span>
+              <span className="mt-auto inline-flex items-center gap-1 pt-3 text-[11px] font-medium text-[var(--bronze-text)]">
+                {L(locale, 'ادامه مطلب', 'Read article')}
+                <svg aria-hidden="true" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5" className={`h-3 w-3 ${locale === 'fa' ? 'rotate-180' : ''}`}>
+                  <path d="M3 8h10M8 3l5 5-5 5" />
+                </svg>
+              </span>
             </div>
           </Link>
         ))}

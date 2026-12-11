@@ -128,16 +128,16 @@ function ToolNode({ tool, locale, index, active, onActivate, onDeactivate }: {
               }
               onDeactivate()
             }}
-            className={`tool-orbit-node group relative grid h-20 w-20 touch-manipulation place-items-center rounded-full border border-[#D4AF37]/45 bg-[#0A0A0D] text-[#E5C158] shadow-[inset_0_0_18px_rgba(212,175,55,0.07),0_0_20px_rgba(212,175,55,0.12)] transition duration-300 hover:scale-110 hover:border-amber-400/80 hover:shadow-[0_0_25px_rgba(212,175,55,0.25)] focus-visible:scale-110 focus-visible:border-amber-400/80 focus-visible:outline-none focus-visible:shadow-[0_0_25px_rgba(212,175,55,0.25)] md:h-24 md:w-24 ${active ? 'tool-orbit-node-active' : ''}`}
+            className={`tool-orbit-node group relative grid h-20 w-20 touch-manipulation place-items-center rounded-full border border-[var(--bronze-soft)] bg-[var(--bg)] text-[var(--bronze)] transition duration-300 hover:scale-105 hover:border-[var(--bronze)] focus-visible:scale-105 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--bronze-soft)] md:h-24 md:w-24 ${active ? 'tool-orbit-node-active' : ''}`}
           >
-            <span aria-hidden className="pointer-events-none absolute inset-[5px] rounded-full border border-amber-100/10" />
+            <span aria-hidden className="pointer-events-none absolute inset-[5px] rounded-full border border-[var(--line)]" />
             <ToolGlyph name={tool.key} />
             <span
-              className="tool-orbit-label pointer-events-none absolute left-1/2 top-full z-30 mt-3 w-max max-w-[min(260px,78vw)] -translate-x-1/2 rounded-xl border border-amber-400/30 bg-[#0E0E12]/90 px-4 py-2.5 text-center text-xs text-stone-100 opacity-0 shadow-[0_8px_32px_rgba(0,0,0,0.55)] backdrop-blur-md transition duration-300 group-hover:translate-y-0 group-hover:opacity-100 group-focus-visible:translate-y-0 group-focus-visible:opacity-100"
+              className="tool-orbit-label pointer-events-none absolute left-1/2 top-full z-30 mt-3 w-max max-w-[min(260px,78vw)] -translate-x-1/2 rounded-xl border border-[var(--line)] bg-[var(--bg)] px-4 py-2.5 text-center text-xs text-ink opacity-0 transition duration-300 group-hover:translate-y-0 group-hover:opacity-100 group-focus-visible:translate-y-0 group-focus-visible:opacity-100"
               dir={locale === 'fa' ? 'rtl' : 'ltr'}
             >
               <span className="block font-bold">{tool.fa}</span>
-              <span className="mt-1 block text-[10px] tracking-wide text-amber-100/65" dir="ltr">{tool.en}</span>
+              <span className="mt-1 block text-[10px] tracking-wide text-[var(--muted)]" dir="ltr">{tool.en}</span>
             </span>
           </Link>
         </div>
@@ -177,7 +177,7 @@ export default function HomeToolsOrbit({ locale }: { locale: Locale }) {
   }, [activeTool, hasBeenVisible])
 
   return (
-    <section id="tools" data-section className="snap-section border-t border-line/40 py-10 md:py-14">
+    <section id="tools" data-section className="section-divider snap-section py-10 md:py-14">
       <h2 className="sr-only">{locale === 'fa' ? 'ابزارها' : 'Tools'}</h2>
       <div className="container-app">
         <div
@@ -189,11 +189,11 @@ export default function HomeToolsOrbit({ locale }: { locale: Locale }) {
               <div className="tools-orbit-spinner">
                 <svg ref={orbitSvgRef} aria-hidden className="absolute inset-0 h-full w-full overflow-visible" viewBox="0 0 1000 560" fill="none" preserveAspectRatio="none">
                   <g className="tools-orbit-rings">
-                    <ellipse cx="500" cy="280" rx="455" ry="250" stroke="rgba(212,175,55,0.13)" />
-                    <ellipse cx="500" cy="280" rx="380" ry="210" stroke="rgba(212,175,55,0.19)" strokeDasharray="1 6" />
-                    <ellipse cx="500" cy="280" rx="300" ry="166" stroke="rgba(212,175,55,0.2)" />
-                    <ellipse cx="500" cy="280" rx="218" ry="120" stroke="rgba(212,175,55,0.14)" />
-                    <ellipse cx="500" cy="280" rx="455" ry="250" stroke="rgba(212,175,55,0.35)" strokeWidth="1.5" className="tools-orbit-energy" />
+                    <ellipse cx="500" cy="280" rx="455" ry="250" stroke="var(--bronze)" strokeOpacity=".13" />
+                    <ellipse cx="500" cy="280" rx="380" ry="210" stroke="var(--bronze)" strokeOpacity=".19" strokeDasharray="1 6" />
+                    <ellipse cx="500" cy="280" rx="300" ry="166" stroke="var(--bronze)" strokeOpacity=".2" />
+                    <ellipse cx="500" cy="280" rx="218" ry="120" stroke="var(--bronze)" strokeOpacity=".14" />
+                    <ellipse cx="500" cy="280" rx="455" ry="250" stroke="var(--bronze)" strokeOpacity=".24" strokeWidth="1.5" className="tools-orbit-energy" />
                   </g>
                   {tools.map((tool, index) => {
                     const angle = -Math.PI / 2 + (index * 2 * Math.PI) / tools.length
@@ -208,16 +208,6 @@ export default function HomeToolsOrbit({ locale }: { locale: Locale }) {
                       />
                     )
                   })}
-                  <circle className="tools-orbit-satellite" r="3" fill="#F3E5AB" filter="url(#orbit-glow)"><animateMotion dur="32s" repeatCount="indefinite" path="M 45 280 a 455 250 0 1 0 910 0 a 455 250 0 1 0 -910 0" /></circle>
-                  <circle className="tools-orbit-satellite" r="2.5" fill="#D4AF37" filter="url(#orbit-glow)"><animateMotion dur="27s" begin="-8s" repeatCount="indefinite" path="M 120 280 a 380 210 0 1 1 760 0 a 380 210 0 1 1 -760 0" /></circle>
-                  <circle className="tools-orbit-satellite" r="2" fill="#F3E5AB" filter="url(#orbit-glow)"><animateMotion dur="24s" begin="-13s" repeatCount="indefinite" path="M 200 280 a 300 166 0 1 0 600 0 a 300 166 0 1 0 -600 0" /></circle>
-                  <circle className="tools-orbit-satellite" r="2" fill="#D4AF37" filter="url(#orbit-glow)"><animateMotion dur="21s" begin="-6s" repeatCount="indefinite" path="M 282 280 a 218 120 0 1 1 436 0 a 218 120 0 1 1 -436 0" /></circle>
-                  <defs>
-                    <filter id="orbit-glow" x="-250%" y="-250%" width="600%" height="600%">
-                      <feGaussianBlur stdDeviation="3" result="blur" />
-                      <feMerge><feMergeNode in="blur" /><feMergeNode in="SourceGraphic" /></feMerge>
-                    </filter>
-                  </defs>
                 </svg>
 
                 {tools.map((tool, index) => (
@@ -233,8 +223,8 @@ export default function HomeToolsOrbit({ locale }: { locale: Locale }) {
                 ))}
               </div>
               <div className="tools-orbit-core-position absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2">
-                <div aria-hidden className="tools-orbit-core relative grid h-[76px] w-[76px] place-items-center rounded-full border border-amber-400/30 bg-[#0B0B0E] text-[#E5C158] shadow-[0_0_32px_rgba(212,175,55,0.2)] md:h-24 md:w-24">
-                  <span className="absolute inset-2 rounded-full border border-amber-200/15" />
+                <div aria-hidden className="tools-orbit-core relative grid h-[76px] w-[76px] place-items-center rounded-full border border-[var(--bronze-soft)] bg-[var(--bg)] text-[var(--bronze)] md:h-24 md:w-24">
+                  <span className="absolute inset-2 rounded-full border border-[var(--line)]" />
                   <svg viewBox="0 0 48 48" fill="none" className="relative h-10 w-10 md:h-12 md:w-12">
                     <path d="M5 25h5l4-10 6 19 6-23 6 23 5-15 4 6h3" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
                     <path d="m24 5 .9 3.1L28 9l-3.1.9L24 13l-.9-3.1L20 9l3.1-.9L24 5Zm15 24 .7 2.3L42 32l-2.3.7L39 35l-.7-2.3L36 32l2.3-.7.7-2.3Z" fill="currentColor" />

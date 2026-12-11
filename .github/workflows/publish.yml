@@ -2,7 +2,7 @@
 
 on:
   schedule:
-    - cron: '0 */6 * * *'
+    - cron: '15 */4 * * *'
   workflow_dispatch:
 
 jobs:
@@ -11,4 +11,4 @@ jobs:
     steps:
       - name: Trigger Clean Telegram Dispatch
         run: |
-          curl -sS -f "https://promptsfa.ir/api/cron/telegram?force=true" || true
+          curl -sS -f "https://promptsfa.ir/api/cron/telegram?force=true"

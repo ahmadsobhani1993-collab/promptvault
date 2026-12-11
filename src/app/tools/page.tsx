@@ -10,7 +10,7 @@ export default async function ToolsPage() {
     { href: '/subtitle', label: L(locale, 'استودیو زیرنویس', 'Subtitle studio'), desc: L(locale, 'زیرنویس خودکار ویدیو و ریلز', 'Create captions for videos and reels') },
     { href: '/audio-enhancer', label: L(locale, 'تقویت و شفاف‌ساز صدا', 'Audio enhancer'), desc: L(locale, 'کاهش نویز و شفاف‌سازی با AI', 'Reduce noise and enhance speech with AI') },
     { href: '/tools/bg-remover', label: L(locale, 'حذف پس‌زمینه', 'Background remover'), desc: L(locale, 'حذف خودکار پس‌زمینه تصویر', 'Automatically remove image backgrounds') },
-    { href: '/pdf-to-word', label: L(locale, 'تبدیل PDF به ورد', 'PDF to Word'), desc: L(locale, 'استخراج متن و تصویر با OCR', 'Extract text and images with OCR') },
+    { href: '/pdf-to-word', label: L(locale, 'تبدیل PDF به ورد', 'PDF to Word'), desc: L(locale, 'استخراج متن و OCR فارسی و انگلیسی', 'Extract text with Persian and English OCR') },
   ]
 
   return (

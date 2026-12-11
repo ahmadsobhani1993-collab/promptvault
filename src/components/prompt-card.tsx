@@ -40,7 +40,7 @@ export default function PromptCard(props: {
   const tags = localizePromptTags(item.tagsFa, item.tagsEn, locale)
 
   return (
-    <article className="rounded-2xl border border-line/60 bg-[#14120e] p-3 transition-all hover:border-gold/40 hover:-translate-y-1 shadow-md">
+    <article className="content-card rounded-2xl bg-[#14110d] p-3">
       <Link href={localizedPath(locale, '/prompts/' + (item.slug || ''))} prefetch={false} className="block">
         <div className="relative aspect-square w-full overflow-hidden rounded-xl bg-surface/60">
           <SafeImg
@@ -48,19 +48,20 @@ export default function PromptCard(props: {
             alt={L(locale, item.titleFa || '', item.titleEn || '')}
             className="h-full w-full object-cover"
             loading="lazy"
+            sizes="(max-width: 640px) 50vw, (max-width: 768px) 45vw, (max-width: 1280px) 30vw, 240px"
           />
-          <span className="absolute right-2 top-2 rounded-full bg-gold/90 px-2.5 py-0.5 text-[10px] font-bold text-[#171512] shadow">
+          <span className="absolute right-2 top-2 rounded-full bg-[var(--bronze)] px-2.5 py-0.5 text-[10px] font-bold text-[#15110b]">
             {item.model || 'AI'}
           </span>
           {props.isNew && (
-            <span className="absolute left-2 top-2 rounded-full bg-red-600 px-2 py-0.5 text-[10px] font-bold text-white shadow">
+            <span className="absolute left-2 top-2 rounded-full bg-[#a8473a] px-2 py-0.5 text-[10px] font-bold text-[#fff8f2]">
               NEW
             </span>
           )}
         </div>
 
         <div className="mt-3">
-          <h3 className="line-clamp-1 text-sm font-bold text-zinc-100 hover:text-gold-bright transition-colors">
+          <h3 className="line-clamp-1 text-sm font-bold text-zinc-100 hover:text-[var(--bronze-text)] transition-colors">
             {L(locale, item.titleFa || 'بدون عنوان', item.titleEn || 'Untitled')}
           </h3>
           <p className="mt-1 line-clamp-1 text-xs text-zinc-400">

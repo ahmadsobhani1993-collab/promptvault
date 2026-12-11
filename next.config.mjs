@@ -12,10 +12,15 @@ const nextConfig = {
   reactStrictMode: true,
   poweredByHeader: false,
   images: {
+    formats: ['image/avif', 'image/webp'],
     remotePatterns: [
       {
         protocol: 'https',
         hostname: 'promptfa.s3.eu-west1.arvanstorage.ir',
+      },
+      {
+        protocol: 'https',
+        hostname: 'promptfa.s3-website.eu-west1.arvanstorage.ir',
       },
       {
         protocol: 'https',

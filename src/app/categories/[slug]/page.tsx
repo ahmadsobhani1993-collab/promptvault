@@ -64,7 +64,7 @@ export default async function CategoryDetailPage({
     <>
       <section className="container-app pt-10">
         <div className="flex items-center gap-5">
-          <div className="glow-gold rounded-2xl bg-[#F2EAD8] p-4 text-[#171512]">
+          <div className="category-tile-icon grid shrink-0 place-items-center rounded-2xl border border-[var(--line)] bg-white/[0.025] p-4">
             <CategoryIcon name={cat.icon} />
           </div>
           <div>

@@ -23,21 +23,21 @@ export default async function CategoriesPage() {
           <Link
             key={cat.id}
             href={localizedPath(locale, '/categories/' + cat.slug)}
-            className="card-cream glow-gold flex items-start gap-5 p-6 transition-transform hover:-translate-y-1"
+            className="category-tile flex items-start gap-5 rounded-2xl p-6"
           >
-            <div className="text-[#171512]">
+            <div className="category-tile-icon">
               <CategoryIcon name={cat.icon} />
             </div>
             <div>
-              <h2 className="text-lg font-extrabold text-[#171512]">
+              <h2 className="text-lg font-extrabold text-ink">
                 {L(locale, cat.nameFa, cat.nameEn)}
               </h2>
-              <p className="mt-2 text-xs leading-6 text-[#6b6353]">
+              <p className="category-tile-description mt-2 text-xs leading-6">
                 {L(locale, cat.descFa, cat.descEn)}
               </p>
               <div className="mt-3 flex flex-wrap gap-1">
                 {cat.subs.map((s) => (
-                  <span key={s.id} className="rounded-full bg-[#e7dcc4] px-2 py-0.5 text-[10px] text-[#5c5443]">
+                  <span key={s.id} className="category-tile-tag rounded-full px-2 py-0.5 text-[10px]">
                     {L(locale, s.fa, s.en)}
                   </span>
                 ))}

@@ -12,7 +12,9 @@ export default async function AdminArticles() {
   if (session?.user?.role !== 'ADMIN') redirect('/')
 
   const rows = await prisma.article.findMany({ orderBy: { createdAt: 'desc' }, take: 60 })
-  const newsRows = rows.filter((article) => article.tagFa === 'اخبار' || article.slug.startsWith('news-ai-daily-'))
+  const newsRows = rows.filter((article) =>
+    article.tagFa === 'اخبار' || article.tagEn === 'News' || article.slug.startsWith('news-ai-daily-')
+  )
   const articleRows = rows.filter((article) => !newsRows.includes(article))
 
   function renderRows(items: typeof rows) {

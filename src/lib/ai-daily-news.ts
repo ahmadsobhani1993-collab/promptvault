@@ -16,21 +16,22 @@ interface FeedSource {
 
 const SOURCES: FeedSource[] = [
   //  
-  { name: 'TechCrunch', url: 'https://techcrunch.com/category/artificial-intelligence/feed/', type: 'NEWS', tagFa: '', tagEn: 'News' },
-  { name: 'The Verge', url: 'https://www.theverge.com/rss/ai-artificial-intelligence/index.xml', type: 'NEWS', tagFa: '', tagEn: 'News' },
-  { name: 'The Rundown', url: 'https://www.therundown.ai/feed', type: 'NEWS', tagFa: '', tagEn: 'News' },
-  { name: 'Bens Bites', url: 'https://www.bensbites.co/feed', type: 'NEWS', tagFa: '', tagEn: 'News' },
+  { name: 'TechCrunch', url: 'https://techcrunch.com/category/artificial-intelligence/feed/', type: 'NEWS', tagFa: 'اخبار', tagEn: 'News' },
+  { name: 'The Verge', url: 'https://www.theverge.com/rss/ai-artificial-intelligence/index.xml', type: 'NEWS', tagFa: 'اخبار', tagEn: 'News' },
+  { name: 'The Rundown', url: 'https://www.therundown.ai/feed', type: 'NEWS', tagFa: 'اخبار', tagEn: 'News' },
+  { name: 'Bens Bites', url: 'https://www.bensbites.co/feed', type: 'NEWS', tagFa: 'اخبار', tagEn: 'News' },
   //    
-  { name: 'VentureBeat', url: 'https://venturebeat.com/category/ai/feed/', type: 'ARTICLE', tagFa: '', tagEn: 'Articles' },
-  { name: 'Ars Technica', url: 'https://arstechnica.com/tag/ai/feed/', type: 'ARTICLE', tagFa: '', tagEn: 'Articles' },
-  { name: 'Maginative', url: 'https://www.maginative.com/rss/', type: 'ARTICLE', tagFa: '', tagEn: 'Articles' },
-  { name: 'Prompt Engineering Daily', url: 'https://feed.bitefeed.co/prompt-engineering-daily', type: 'ARTICLE', tagFa: '', tagEn: 'Articles' },
+  { name: 'VentureBeat', url: 'https://venturebeat.com/category/ai/feed/', type: 'ARTICLE', tagFa: 'مقالات', tagEn: 'Articles' },
+  { name: 'Ars Technica', url: 'https://arstechnica.com/tag/ai/feed/', type: 'ARTICLE', tagFa: 'مقالات', tagEn: 'Articles' },
+  { name: 'Maginative', url: 'https://www.maginative.com/rss/', type: 'ARTICLE', tagFa: 'مقالات', tagEn: 'Articles' },
+  { name: 'Prompt Engineering Daily', url: 'https://feed.bitefeed.co/prompt-engineering-daily', type: 'ARTICLE', tagFa: 'مقالات', tagEn: 'Articles' },
 ]
 
 interface FeedArticle {
   title: string
   description: string
   body: string
+  bodyIsSummary: boolean
   url: string
   image: string
   publishedAt: Date
@@ -76,7 +77,8 @@ function parseRss(xml: string, source: FeedSource): FeedArticle[] {
   for (const item of items) {
     const title = extractTagValue(item, 'title')
     const description = extractTagValue(item, 'description') || extractTagValue(item, 'summary')
-    const body = extractTagValue(item, 'content:encoded') || extractTagValue(item, 'content') || description
+    const feedBody = extractTagValue(item, 'content:encoded') || extractTagValue(item, 'content')
+    const body = feedBody || description
 
     let url = extractTagValue(item, 'link')
     if (!url) {
@@ -105,6 +107,7 @@ function parseRss(xml: string, source: FeedSource): FeedArticle[] {
       title,
       description,
       body,
+      bodyIsSummary: !feedBody || feedBody === description,
       url,
       image,
       publishedAt: Number.isFinite(publishedAt.getTime()) ? publishedAt : new Date(),
@@ -117,11 +120,58 @@ function parseRss(xml: string, source: FeedSource): FeedArticle[] {
 
 function getArticleText(content: string): string {
   return decodeHtml(content)
+    .replace(/<(script|style|nav|header|footer|aside|noscript)\b[^>]*>[\s\S]*?<\/\1>/gi, ' ')
     .replace(/<script\b[^<]*(?:(?!<\/script>)<[^<]*)*<\/script>/gi, ' ')
     .replace(/<style\b[^<]*(?:(?!<\/style>)<[^<]*)*<\/style>/gi, ' ')
     .replace(/<[^>]+>/g, ' ')
     .replace(/\s+/g, ' ')
     .trim()
+}
+
+async function fetchFullArticleText(candidate: FeedArticle): Promise<string> {
+  const feedHost = new URL(candidate.source.url).hostname.replace(/^www\./, '')
+  const isPublisherUrl = (url: URL) => {
+    const hostname = url.hostname.replace(/^www\./, '')
+    return url.protocol === 'https:' &&
+      !url.username &&
+      !url.password &&
+      (hostname === feedHost || hostname.endsWith(`.${feedHost}`))
+  }
+  let pageUrl = new URL(candidate.url)
+  if (!isPublisherUrl(pageUrl)) {
+    return ''
+  }
+
+  let response: Response
+  for (let redirects = 0; ; redirects++) {
+    response = await fetch(pageUrl, {
+      headers: { 'User-Agent': 'PromptsFA-NewsBot/1.0 (+https://promptsfa.ir)' },
+      redirect: 'manual',
+      signal: AbortSignal.timeout(12000),
+    })
+    if (response.status < 300 || response.status >= 400) break
+    const location = response.headers.get('location')
+    if (!location || redirects >= 2) {
+      console.warn(`News article page redirect could not be followed: ${candidate.url}`)
+      return ''
+    }
+    pageUrl = new URL(location, pageUrl)
+    if (!isPublisherUrl(pageUrl)) {
+      console.warn(`News article page redirected outside its publisher: ${candidate.url}`)
+      return ''
+    }
+  }
+  if (!response.ok) {
+    console.warn(`News article page unavailable (${response.status}): ${candidate.url}`)
+    return ''
+  }
+
+  const html = await response.text()
+  const articleHtml =
+    html.match(/<article\b[^>]*>([\s\S]*?)<\/article>/i)?.[1] ||
+    html.match(/<main\b[^>]*>([\s\S]*?)<\/main>/i)?.[1] ||
+    html
+  return getArticleText(articleHtml)
 }
 
 async function storeNewsImage(imageUrl: string): Promise<string> {
@@ -239,8 +289,19 @@ export async function importLatestAiDailyNews() {
 
       if (existing) continue
 
-      const body = getArticleText(candidate.body || candidate.description)
-      if (body.length < 100) continue
+      let body = getArticleText(candidate.body || candidate.description)
+      let hasFullArticle = !candidate.bodyIsSummary
+      if (candidate.bodyIsSummary || body.length < 4000) {
+        const fullArticleText = await fetchFullArticleText(candidate)
+        if (fullArticleText.length > body.length) {
+          body = fullArticleText
+          hasFullArticle = true
+        }
+      }
+      if (!hasFullArticle || body.length < 1200) {
+        console.warn(`Skipping ${candidate.url}: full article text is unavailable`)
+        continue
+      }
 
       //   
       const generated = await generateBilingualArticle({

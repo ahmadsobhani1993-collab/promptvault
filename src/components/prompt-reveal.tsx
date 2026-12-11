@@ -1,6 +1,6 @@
 ﻿'use client'
 
-import { useState, useMemo, useEffect } from 'react'
+import { useState, useMemo, useEffect, useRef } from 'react'
 import CopyButton from '@/components/copy-button'
 
 interface Section {
@@ -154,14 +154,12 @@ function parseSmartAnatomy(raw: string): { sections: Section[]; negative: string
 
 export default function PromptReveal({
   slug,
-  revealLabel,
   copyLabel,
   copiedLabel,
   hint,
   locale = 'fa',
 }: {
   slug: string
-  revealLabel: string
   copyLabel: string
   copiedLabel: string
   hint: string
@@ -169,21 +167,69 @@ export default function PromptReveal({
 }) {
   const [text, setText] = useState<string | null>(null)
   const [loading, setLoading] = useState(false)
+  const [copied, setCopied] = useState(false)
+  const [error, setError] = useState('')
   const [viewMode, setViewMode] = useState<'anatomy' | 'raw'>('raw')
   const [editableSections, setEditableSections] = useState<Section[]>([])
+  const copiedTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
 
   const isEn = locale === 'en'
 
-  const reveal = async () => {
-    if (text || loading) return
+  const loadPrompt = async () => {
+    if (text) return text
+    if (loading) return null
     setLoading(true)
-    const res = await fetch('/api/prompt-content?slug=' + encodeURIComponent(slug))
-    if (res.ok) {
-      const j = await res.json()
-      setText(j.prompt)
+    setError('')
+    try {
+      const res = await fetch('/api/prompt-content?slug=' + encodeURIComponent(slug))
+      if (!res.ok) throw new Error(`Could not load prompt (${res.status})`)
+      const data: unknown = await res.json()
+      if (!data || typeof data !== 'object' || !('prompt' in data) || typeof data.prompt !== 'string' || !data.prompt.trim()) {
+        throw new Error('Prompt content was empty or invalid')
+      }
+      setText(data.prompt)
+      return data.prompt
+    } catch (loadError) {
+      console.error('[Prompt] Failed to load prompt content:', loadError)
+      setError(isEn ? 'Could not load the prompt. Please try again.' : 'دریافت پرامپت انجام نشد؛ دوباره تلاش کنید.')
+      return null
+    } finally {
+      setLoading(false)
     }
-    setLoading(false)
   }
+
+  const handleCopyPrompt = async () => {
+    const promptText = text ?? await loadPrompt()
+    if (!promptText) return
+
+    try {
+      if (!navigator.clipboard?.writeText) throw new Error('Clipboard API unavailable')
+      await navigator.clipboard.writeText(promptText)
+    } catch (clipboardError) {
+      const textarea = document.createElement('textarea')
+      textarea.value = promptText
+      textarea.style.position = 'fixed'
+      textarea.style.opacity = '0'
+      document.body.appendChild(textarea)
+      textarea.select()
+      const copiedSuccessfully = document.execCommand('copy')
+      document.body.removeChild(textarea)
+      if (!copiedSuccessfully) {
+        console.error('[Prompt] Failed to copy prompt:', clipboardError)
+        setError(isEn ? 'Copy failed. Select and copy the prompt text.' : 'کپی انجام نشد؛ متن را انتخاب و کپی کنید.')
+        return
+      }
+    }
+
+    setError('')
+    setCopied(true)
+    if (copiedTimer.current) clearTimeout(copiedTimer.current)
+    copiedTimer.current = setTimeout(() => setCopied(false), 2000)
+  }
+
+  useEffect(() => () => {
+    if (copiedTimer.current) clearTimeout(copiedTimer.current)
+  }, [])
 
   const parsed = useMemo(() => {
     return text ? parseSmartAnatomy(text) : null
@@ -208,136 +254,118 @@ export default function PromptReveal({
     return editableSections.map(s => s.text).filter(Boolean).join(', ')
   }, [editableSections, viewMode, text])
 
-  if (!text) {
-    return (
-      <div className="mt-8 rounded-2xl border border-gold/40 bg-[#0d0b07] p-6 text-center">
-        <div className="mx-auto h-20 max-w-md space-y-2 opacity-60" aria-hidden>
-          <div className="h-3 rounded bg-[#241b0d]" />
-          <div className="h-3 w-4/5 rounded bg-[#241b0d]" />
-          <div className="h-3 w-3/5 rounded bg-[#241b0d]" />
+  return (
+    <>
+      <div className="mt-6 rounded-2xl border border-line bg-[#110e0b] p-4 shadow-[inset_0_1px_0_rgba(255,255,255,0.05)] sm:p-5">
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line pb-4">
+          <div className="flex items-center gap-2">
+            <h2 className="text-sm font-bold text-[var(--bronze-text)]">
+              {isEn ? 'Prompt' : 'پرامپت'}
+            </h2>
+            {parsed?.ar && (
+              <span className="rounded-full border border-line px-2 py-0.5 font-mono text-[11px] text-ink-muted">
+                AR {parsed.ar}
+              </span>
+            )}
+          </div>
+          <button
+            type="button"
+            onClick={handleCopyPrompt}
+            disabled={loading}
+            className="inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-[var(--bronze)] px-5 py-3 text-sm font-bold text-[#15110b] transition-colors hover:brightness-110 disabled:cursor-wait disabled:opacity-70 sm:w-auto"
+          >
+            <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" className="h-5 w-5">
+              <rect x="8" y="8" width="12" height="13" rx="2" />
+              <path d="M16 8V5a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h2" />
+            </svg>
+            {loading ? (isEn ? 'Loading…' : 'در حال دریافت…') : copied ? copiedLabel : copyLabel}
+          </button>
         </div>
-        <button type="button" onClick={reveal} className="btn-primary mt-4">
-          {loading ? '...' : revealLabel}
+
+        {error && <p role="alert" className="mt-3 text-sm text-[#e2a99e]">{error}</p>}
+
+        {text ? (
+          <>
+            <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
+              <div className="flex rounded-lg border border-line bg-[#0d0b09] p-0.5 text-xs">
+                <button
+                  type="button"
+                  onClick={() => setViewMode('anatomy')}
+                  className={`rounded-md px-3 py-1.5 transition-colors ${viewMode === 'anatomy' ? 'bg-[var(--bronze)] font-bold text-[#15110b]' : 'text-ink-muted hover:text-ink'}`}
+                >
+                  {isEn ? 'Anatomy (Editable)' : 'آناتومی (ویرایش‌پذیر)'}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setViewMode('raw')}
+                  className={`rounded-md px-3 py-1.5 transition-colors ${viewMode === 'raw' ? 'bg-[var(--bronze)] font-bold text-[#15110b]' : 'text-ink-muted hover:text-ink'}`}
+                >
+                  {isEn ? 'Raw' : 'متن خام'}
+                </button>
+              </div>
+              <CopyButton
+                text={currentMergedPrompt}
+                label={isEn ? 'Copy edited text' : 'کپی متن ویرایش‌شده'}
+                copiedLabel={isEn ? 'Copied!' : 'کپی شد!'}
+              />
+            </div>
+
+            {viewMode === 'raw' ? (
+              <p dir="ltr" className="mt-4 rounded-xl border border-line bg-[#110e0b] p-4 text-left font-mono text-sm leading-7 text-ink whitespace-pre-wrap">
+                {text}
+              </p>
+            ) : (
+              <div className="mt-5 space-y-4">
+                {editableSections.map((sec, i) => (
+                  <div key={sec.id} className="rounded-xl border border-line bg-[#14110d] p-4 transition-colors focus-within:border-[var(--bronze-soft)]">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <span className="text-xs font-bold text-[var(--bronze-text)]">
+                        {i + 1}. {isEn ? sec.titleEn : sec.titleFa}
+                      </span>
+                      <span className="rounded border border-line px-2 py-0.5 text-[10px] text-ink-muted">
+                        {sec.isCustomizable ? (isEn ? 'Editable' : 'قابل ویرایش') : (isEn ? 'Recommended' : 'پیشنهادی')}
+                      </span>
+                    </div>
+                    <textarea
+                      rows={3}
+                      dir="ltr"
+                      value={sec.text}
+                      onChange={(e) => handleSectionTextChange(sec.id, e.target.value)}
+                      className="mt-3 min-h-[75px] w-full rounded-lg border border-line bg-[#0d0b09] p-3 text-left font-mono text-xs leading-6 text-ink transition-colors focus:border-[var(--bronze-soft)]"
+                      placeholder={isEn ? 'Type to customize this section...' : 'این بخش را مطابق نیاز خود ویرایش کنید...'}
+                    />
+                    <p className="mt-2 text-[11px] text-ink-muted">{isEn ? sec.hintEn : sec.hintFa}</p>
+                  </div>
+                ))}
+
+                {parsed?.negative && (
+                  <div className="rounded-xl border border-[#a8473a]/50 bg-[#21110e] p-4">
+                    <div className="flex items-center justify-between">
+                      <span className="text-xs font-bold text-[#e2a99e]">{isEn ? 'Negative Prompt' : 'پرامپت منفی'}</span>
+                      <CopyButton text={parsed.negative} label={isEn ? 'Copy' : 'کپی'} copiedLabel={isEn ? 'Copied' : 'کپی شد'} />
+                    </div>
+                    <p dir="ltr" className="mt-2 text-left font-mono text-xs leading-6 text-ink">{parsed.negative}</p>
+                  </div>
+                )}
+              </div>
+            )}
+          </>
+        ) : (
+          <p className="mt-4 text-sm leading-7 text-ink-muted">{hint}</p>
+        )}
+      </div>
+
+      <div className="fixed inset-x-0 bottom-0 z-30 border-t border-line bg-[#0d0b09] p-3 pb-[calc(env(safe-area-inset-bottom)+0.75rem)] md:hidden">
+        <button
+          type="button"
+          onClick={handleCopyPrompt}
+          disabled={loading}
+          className="inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-[var(--bronze)] px-5 py-3 text-sm font-bold text-[#15110b] disabled:opacity-70"
+        >
+          {loading ? (isEn ? 'Loading…' : 'در حال دریافت…') : copied ? copiedLabel : copyLabel}
         </button>
       </div>
-    )
-  }
-
-  return (
-    <div className="mt-8 rounded-2xl border border-gold/40 bg-[#0d0b07] p-4 sm:p-6 shadow-2xl">
-      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-white/10 pb-4">
-        <div className="flex items-center gap-2">
-          <span className="text-xs font-bold text-gold-bright tracking-wide">
-            {isEn ? '⚡ PROMPT ANATOMY & EDITOR' : '⚡ آناتومی و ادیتور پرامپت'}
-          </span>
-          {parsed?.ar && (
-            <span className="rounded bg-amber-500/10 border border-amber-500/30 px-2 py-0.5 font-mono text-[11px] text-amber-400">
-              AR {parsed.ar}
-            </span>
-          )}
-        </div>
-
-        <div className="flex items-center gap-2">
-          <div className="flex rounded-lg bg-black/60 p-0.5 border border-white/10 text-xs">
-            <button
-              onClick={() => setViewMode('anatomy')}
-              className={`rounded-md px-3 py-1.5 transition ${viewMode === 'anatomy' ? 'bg-amber-500 text-black font-bold' : 'text-zinc-400 hover:text-white'}`}
-            >
-              {isEn ? 'Anatomy (Editable)' : 'آناتومی (ویرایش‌پذیر)'}
-            </button>
-            <button
-              onClick={() => setViewMode('raw')}
-              className={`rounded-md px-3 py-1.5 transition ${viewMode === 'raw' ? 'bg-amber-500 text-black font-bold' : 'text-zinc-400 hover:text-white'}`}
-            >
-              {isEn ? 'Raw' : 'متن خام'}
-            </button>
-          </div>
-
-          <CopyButton
-            text={currentMergedPrompt}
-            label={isEn ? 'Copy Clean Prompt' : 'کپی پرامپت خالص'}
-            copiedLabel={isEn ? 'Copied!' : 'کپی شد!'}
-          />
-        </div>
-      </div>
-
-      {viewMode === 'raw' ? (
-        <div className="mt-4">
-          <p dir="ltr" className="text-left font-mono text-sm leading-7 text-[#e8d9ae] whitespace-pre-wrap selection:bg-amber-500 selection:text-black">
-            {text}
-          </p>
-        </div>
-      ) : (
-        <div className="mt-5 space-y-4">
-          {editableSections.map((sec, i) => (
-            <div key={sec.id} className="group rounded-xl border border-white/10 bg-[#14100c] p-4 transition focus-within:border-amber-500/60 focus-within:ring-1 focus-within:ring-amber-500/30">
-              <div className="flex items-center justify-between gap-2">
-                <div className="flex items-center gap-2">
-                  <span className="text-xs font-bold text-amber-200">
-                    {i + 1}. {isEn ? sec.titleEn : sec.titleFa}
-                  </span>
-                  <span className={`text-[10px] px-2 py-0.5 rounded border ${
-                    sec.isCustomizable
-                      ? 'border-emerald-500/40 bg-emerald-500/10 text-emerald-300'
-                      : 'border-blue-500/30 bg-blue-500/10 text-blue-300'
-                  }`}>
-                    {sec.isCustomizable ? (isEn ? 'Editable ✏️' : 'قابل ویرایش ✏️') : (isEn ? 'Recommended Fixed 🔒' : 'پیشنهادی ثابت 🔒')}
-                  </span>
-                </div>
-                <CopyButton
-                  text={sec.text}
-                  label={isEn ? 'Copy' : 'کپی'}
-                  copiedLabel={isEn ? 'Copied' : 'کپی شد'}
-                />
-              </div>
-
-              {/* ادیتور باز و جادار با ارتفاع کافی */}
-              <div className="mt-2.5">
-                <textarea
-                  rows={3}
-                  dir="ltr"
-                  value={sec.text}
-                  onChange={(e) => handleSectionTextChange(sec.id, e.target.value)}
-                  className="w-full min-h-[75px] rounded-lg border border-white/10 bg-black/50 p-3 font-mono text-xs leading-6 text-zinc-100 transition focus:border-amber-500/60 focus:bg-black/80 focus:outline-none"
-                  placeholder={isEn ? 'Type to customize this section...' : 'این بخش را مطابق نیاز خود ویرایش کنید...'}
-                />
-              </div>
-
-              <p className="mt-1.5 text-[11px] text-zinc-500">
-                💡 {isEn ? sec.hintEn : sec.hintFa}
-              </p>
-            </div>
-          ))}
-
-          {parsed?.negative && (
-            <div className="rounded-xl border border-red-500/30 bg-red-950/20 p-4">
-              <div className="flex items-center justify-between">
-                <span className="text-xs font-bold text-red-400">
-                  🚫 {isEn ? 'Negative Prompt' : 'پرامپت منفی (Negative)'}
-                </span>
-                <CopyButton
-                  text={parsed.negative}
-                  label={isEn ? 'Copy' : 'کپی'}
-                  copiedLabel={isEn ? 'Copied' : 'کپی شد'}
-                />
-              </div>
-              <p dir="ltr" className="mt-2 text-left font-mono text-xs leading-6 text-red-200/90">
-                {parsed.negative}
-              </p>
-            </div>
-          )}
-        </div>
-      )}
-
-      <div className="mt-6 flex flex-wrap items-center gap-3 border-t border-white/5 pt-4">
-        <span className="text-[10px] text-ink-faint">
-          {isEn ? 'Ready to use? Try on:' : 'کپی شد؟ مستقیم امتحانش کن:'}
-        </span>
-        <a className="badge hover:border-gold/60 hover:text-gold-bright" target="_blank" rel="noreferrer" href="https://chat.openai.com">ChatGPT</a>
-        <a className="badge hover:border-gold/60 hover:text-gold-bright" target="_blank" rel="noreferrer" href="https://www.midjourney.com">Midjourney</a>
-        <a className="badge hover:border-gold/60 hover:text-gold-bright" target="_blank" rel="noreferrer" href="https://gemini.google.com">Gemini</a>
-      </div>
-    </div>
+    </>
   )
 }
 

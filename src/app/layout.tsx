@@ -7,9 +7,9 @@ import HeaderShell from '@/components/layout/header-shell'
 import Footer from '@/components/layout/footer'
 import Analytics from '@/components/analytics'
 import ClientProviders from '@/components/client-providers'
-import MouseTrail from '@/components/mouse-trail'
 import LocaleDocument from '@/components/locale-document'
-import HomeCosmosBackground from '@/components/home-cosmos-background'
+import SkyCanvas from '@/components/sky-canvas'
+import CursorFX from '@/components/cursor-fx'
 
 export const revalidate = 86400
 
@@ -44,11 +44,19 @@ async function HeaderWithCategories() {
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
   return (
     <html lang="fa" dir="rtl" suppressHydrationWarning>
-      <body suppressHydrationWarning className="relative isolate min-h-screen bg-[#070709] text-ink antialiased font-sans">
+      <body suppressHydrationWarning className="relative isolate min-h-screen bg-base text-ink antialiased font-sans">
         <script dangerouslySetInnerHTML={{ __html: localeScript }} />
         <LocaleDocument />
-        <div className="pointer-events-none fixed inset-0 z-0">
-          <HomeCosmosBackground />
+        <div aria-hidden="true" className="site-atmosphere">
+          <SkyCanvas />
+          <svg className="site-grain absolute inset-0 h-full w-full" aria-hidden="true">
+            <filter id="site-grain-filter">
+              <feTurbulence type="fractalNoise" baseFrequency=".8" numOctaves="3" stitchTiles="stitch" />
+              <feColorMatrix type="saturate" values="0" />
+            </filter>
+            <rect width="100%" height="100%" filter="url(#site-grain-filter)" />
+          </svg>
+          <div className="site-vignette absolute inset-0" />
         </div>
         <div className="relative z-10 flex min-h-screen flex-col">
           <Suspense fallback={<HeaderShell categories={[]} />}>
@@ -59,7 +67,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
         </div>
         <Analytics />
         <ClientProviders />
-        <MouseTrail />
+        <CursorFX />
       </body>
     </html>
   )

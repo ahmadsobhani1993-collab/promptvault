@@ -194,7 +194,7 @@ export default function AudioTranscribeClient() {
         <div className="grid gap-4 lg:grid-cols-3">
           <div className="lg:col-span-2">
             <div className="flex h-full flex-col rounded-2xl border border-white/10 bg-zinc-900/60">
-              <div className="border-b border-white/10 p-3 text-xs">
+              <div className="border-b border-line p-3 text-xs">
                 <strong className="text-white/80">{isEn ? `Edit transcript (${segments.length} segments)` : `ویرایش متن (${segments.length} سگمنت)`}</strong>
               </div>
               <div className="max-h-[30rem] flex-1 space-y-1 overflow-y-auto p-2">

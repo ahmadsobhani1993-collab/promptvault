@@ -186,7 +186,7 @@ placeholder={labels.placeholder}
 
       <div className="space-y-3 pt-4">
         {roots.length === 0 ? (
-          <p className="text-xs text-ink-muted text-center py-6 bg-surface/20 rounded-2xl border border-line/40">
+          <p className="text-xs text-ink-muted text-center py-6 bg-gold/5 rounded-2xl border border-gold/20">
 {locale === 'en' ? 'Be the first to comment on this prompt.' : 'اولین نفری باشید که برای این پرامپت نظر ثبت می‌کند.'}
           </p>
         ) : (

@@ -10,7 +10,7 @@ export default function Footer() {
   const locale = useLocale()
 
   return (
-    <footer className="border-t border-line/70 bg-[#0a0805] text-ink">
+    <footer className="divider-top bg-[#0a0805] text-ink">
       <div className="container-app py-12">
         <div className="grid gap-10 md:grid-cols-4">
           <div className="space-y-4">
@@ -54,8 +54,21 @@ export default function Footer() {
             <div className="mt-4"><PWAInstallButton /></div>
           </div>
         </div>
-        <div className="mt-10 border-t border-line/50 pt-6 text-center text-xs text-ink-muted/80">
+        <div className="mt-10 flex flex-wrap items-center justify-between gap-4 pt-6 text-xs text-ink-muted">
           <p>© {new Date().getFullYear()} PromptsFA. {L(locale, 'تمامی حقوق محفوظ است.', 'All rights reserved.')}</p>
+          <button
+            type="button"
+            aria-label={L(locale, 'بازگشت به بالا', 'Back to top')}
+            onClick={() => window.scrollTo({
+              top: 0,
+              behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth',
+            })}
+            className="grid h-10 w-10 place-items-center rounded-full border border-[var(--bronze-soft)] text-[var(--bronze-text)] transition-colors hover:bg-[rgba(184,151,90,0.1)]"
+          >
+            <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" className="h-5 w-5">
+              <path d="m6 14 6-6 6 6" strokeLinecap="round" strokeLinejoin="round" />
+            </svg>
+          </button>
         </div>
       </div>
     </footer>

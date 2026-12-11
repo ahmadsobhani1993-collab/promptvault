@@ -24,9 +24,9 @@ export default async function LoginPage() {
         </div>
 
         <div className="my-6 flex items-center">
-          <div className="flex-1 border-t border-white/10"></div>
+          <div className="flex-1 border-t border-line"></div>
           <span className="px-3 text-sm text-ink-muted">{fa ? 'یا' : 'or'}</span>
-          <div className="flex-1 border-t border-white/10"></div>
+          <div className="flex-1 border-t border-line"></div>
         </div>
 
         <form

@@ -34,7 +34,7 @@ export default function MobileHeader({ locale, session, notifications = [] }: Mo
   }
 
   return (
-    <header className="sticky top-0 z-40 border-b border-line/60 bg-[#070503]/95 backdrop-blur md:hidden">
+    <header className="divider-bottom sticky top-0 z-40 bg-[#070503]/95 backdrop-blur md:hidden">
       <div className="container-app flex h-14 items-center justify-between gap-2 px-3">
         
         {/* راست: همبرگری + لوگو */}

@@ -1,6 +1,5 @@
 ﻿export const revalidate = 60
 import { Suspense } from 'react'
-import Image from 'next/image'
 import { dictionaries, type Locale } from '@/lib/i18n'
 import { getCategories, getPrompts, getArticles, L } from '@/lib/data'
 import { getRequestLocale } from '@/lib/request-locale'
@@ -11,6 +10,7 @@ import ZoomSection from '@/components/zoom-section'
 import CategoryGrid from '@/components/category-grid'
 import Reveal from '@/components/reveal'
 import { getArticleCardImageUrl, shouldOptimizeArticleCardImage } from '@/lib/image-utils'
+import SafeImg from '@/components/safe-img'
 import Link from 'next/link'
 import { localizedPath } from '@/lib/locale-path'
 
@@ -140,7 +140,7 @@ async function HomeContent({ locale }: { locale: Locale }) {
   return (
     <>
       <ZoomSection>
-        <section id="trending" data-section className="snap-section flex min-h-[68vh] flex-col justify-center py-8">
+        <section id="trending" data-section className="section-divider snap-section flex min-h-[68vh] flex-col justify-center py-8">
           <div className="container-app">
             <Reveal>
               <div className="flex items-end justify-between gap-4">
@@ -161,7 +161,7 @@ async function HomeContent({ locale }: { locale: Locale }) {
       </ZoomSection>
 
       <ZoomSection>
-        <section data-section className="snap-section flex min-h-[68vh] flex-col justify-center border-t border-line/60 py-8">
+        <section data-section className="section-alt section-divider snap-section flex min-h-[68vh] flex-col justify-center py-8">
           <div className="container-app">
             <Reveal>
               <h2 className="title-shine text-center font-display text-2xl font-bold tracking-tight md:text-3xl">
@@ -201,6 +201,7 @@ async function HomeContent({ locale }: { locale: Locale }) {
             { name: "Ben's Bites", href: 'https://www.bensbites.com/' },
             { name: 'Mindstream', href: 'https://www.mindstream.news/' },
           ],
+          surface: 'section-alt',
           items: articles,
         },
         {
@@ -215,18 +216,19 @@ async function HomeContent({ locale }: { locale: Locale }) {
             { name: 'Mashable', href: 'https://mashable.com/category/artificial-intelligence' },
             { name: 'CNET', href: 'https://www.cnet.com/tech/services-and-software/ai/' },
           ],
+          surface: '',
           items: news,
         },
       ].map((section) => (
         <ZoomSection key={section.key}>
-          <section data-section className="snap-section flex min-h-[68vh] flex-col justify-center border-t border-line/60 py-8">
+          <section data-section className={`${section.surface} section-divider snap-section flex min-h-[68vh] flex-col justify-center py-8`}>
             <div className="container-app">
               <Reveal>
                 <div className="flex items-end justify-between gap-6">
                   <h2 className="title-shine font-display text-2xl font-bold tracking-tight md:text-3xl">
                     {section.title}
                   </h2>
-                  <Link href={localizedPath(locale, section.href)} className="whitespace-nowrap text-sm text-gold-bright hover:text-gold">
+                  <Link href={localizedPath(locale, section.href)} className="secondary-action whitespace-nowrap rounded-xl border px-[18px] py-2 text-sm transition-colors">
                     {section.linkLabel}
                   </Link>
                 </div>
@@ -240,7 +242,7 @@ async function HomeContent({ locale }: { locale: Locale }) {
                     href={source.href}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="rounded-full border border-line/60 bg-black/20 px-3 py-1 text-[11px] text-ink-muted transition-colors hover:border-gold/40 hover:text-gold-bright"
+                    className="news-source-chip rounded-full border px-3 py-1 text-[11px] transition-colors"
                   >
                     {source.name}
                   </a>
@@ -250,9 +252,9 @@ async function HomeContent({ locale }: { locale: Locale }) {
               <div className="mt-8 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
                 {section.items.map((a, i) => (
                   <Reveal key={a.id} delay={i * 90}>
-                    <Link href={localizedPath(locale, '/blog/' + a.slug)} className="card group block h-full overflow-hidden transition-colors hover:border-line-strong">
+                    <Link href={localizedPath(locale, '/blog/' + a.slug)} className="content-card group block h-full overflow-hidden rounded-2xl bg-[#14110d]">
                       <div className="overflow-hidden">
-                        <Image
+                        <SafeImg
                           src={getArticleCardImageUrl(a.img, 600)}
                           alt={L(locale, a.titleFa, a.titleEn)}
                           width={600}
@@ -265,14 +267,21 @@ async function HomeContent({ locale }: { locale: Locale }) {
                         />
                       </div>
                       <div className="space-y-2 p-4">
-                        <span className="gold-badge">{L(locale, a.tagFa, a.tagEn)}</span>
+                        {L(locale, a.tagFa, a.tagEn).trim() && (
+                          <span className="gold-badge">{L(locale, a.tagFa, a.tagEn)}</span>
+                        )}
                         <h3 className="line-clamp-2 text-sm font-bold leading-6 text-ink">
                           {L(locale, a.titleFa, a.titleEn)}
                         </h3>
                         <p className="line-clamp-2 text-xs leading-5 text-ink-muted">
                           {L(locale, a.descFa, a.descEn)}
                         </p>
-                        <span className="block pt-1 text-xs text-gold-bright">{t.readMore}</span>
+                        <span className="inline-flex items-center gap-1 pt-1 text-xs font-medium text-[var(--bronze-text)]">
+                          {t.readMore}
+                          <svg aria-hidden="true" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5" className={`h-3 w-3 ${locale === 'fa' ? 'rotate-180' : ''}`}>
+                            <path d="M3 8h10M8 3l5 5-5 5" />
+                          </svg>
+                        </span>
                       </div>
                     </Link>
                   </Reveal>

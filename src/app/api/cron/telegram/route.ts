@@ -3,7 +3,7 @@ export const maxDuration = 60
 
 import { NextResponse } from 'next/server'
 import { prisma } from '@/lib/db'
-import { tgSendPhoto } from '@/lib/telegram'
+import { tgSendPhoto, tgSendText } from '@/lib/telegram'
 import { isCronAuthorized } from '@/lib/cron-auth'
 import { getImageUrl } from '@/lib/image-utils'
 
@@ -17,6 +17,74 @@ async function getSetting(key: string, def: string) {
 
 async function setSetting(key: string, value: string) {
   await prisma.setting.upsert({ where: { key }, update: { value }, create: { key, value } })
+}
+
+function escapeHtml(value: string) {
+  return value
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+}
+
+function firstParagraph(article: { contentFa: string[]; descFa: string }) {
+  const html = article.contentFa.join('\n')
+  const paragraphHtml = html.match(/<p\b[^>]*>([\s\S]*?)<\/p>/i)?.[1]
+  const toText = (value: string) => value
+    .replace(/<br\s*\/?>/gi, ' ')
+    .replace(/<\/?[^>]+>/g, ' ')
+    .replace(/&nbsp;/gi, ' ')
+    .replace(/&amp;/gi, '&')
+    .replace(/&lt;/gi, '<')
+    .replace(/&gt;/gi, '>')
+    .replace(/&quot;/gi, '"')
+    .replace(/&#39;|&apos;/gi, "'")
+    .replace(/\s+/g, ' ')
+    .trim()
+  return (toText(paragraphHtml ?? '') || toText(article.descFa)).slice(0, 1200)
+}
+
+type DailyNewsDispatch =
+  | { status: 'already-sent' | 'no-news' }
+  | { status: 'failed'; articleId?: string; error?: string }
+  | { status: 'sent'; articleId: string; slug: string }
+
+async function dispatchDailyNews(date: string, channel: string): Promise<DailyNewsDispatch> {
+  if ((await getSetting('tg_news_sent_date', '')) === date) {
+    return { status: 'already-sent' as const }
+  }
+
+  const lastSentAtValue = await getSetting('tg_news_last_article_at', '')
+  const lastSentAt = lastSentAtValue ? new Date(lastSentAtValue) : null
+  if (lastSentAt && !Number.isFinite(lastSentAt.getTime())) {
+    throw new Error('Invalid last sent news timestamp')
+  }
+
+  const article = await prisma.article.findFirst({
+    where: {
+      status: 'PUBLISHED',
+      tagFa: 'اخبار',
+      ...(lastSentAt ? { createdAt: { gt: lastSentAt } } : {}),
+    },
+    orderBy: { createdAt: 'desc' },
+    select: { id: true, slug: true, titleFa: true, descFa: true, contentFa: true, createdAt: true },
+  })
+  if (!article) return { status: 'no-news' as const }
+
+  const appUrl = (process.env.NEXT_PUBLIC_APP_URL ?? 'https://promptsfa.ir').replace(/\/$/, '')
+  const articleUrl = `${appUrl}/blog/${encodeURIComponent(article.slug)}`
+  const paragraph = escapeHtml(firstParagraph(article))
+  const message = `📰 <b>${escapeHtml(article.titleFa)}</b>\n\n${paragraph}\n\n🔗 <a href="${articleUrl}">مشاهده خبر</a>`
+  const sent = await tgSendText(channel, message, 'HTML')
+
+  if (!sent) {
+    console.error('[Telegram news] Failed to send article:', article.id)
+    return { status: 'failed' as const, articleId: article.id }
+  }
+
+  await setSetting('tg_news_sent_date', date)
+  await setSetting('tg_news_last_article_at', article.createdAt.toISOString())
+  return { status: 'sent' as const, articleId: article.id, slug: article.slug }
 }
 
 function tehranNow() {
@@ -37,6 +105,13 @@ export async function GET(req: Request) {
   const outChannel = process.env.TELEGRAM_OUTPUT || TG_ID
 
   const { hour, date } = tehranNow()
+  let news: Awaited<ReturnType<typeof dispatchDailyNews>>
+  try {
+    news = await dispatchDailyNews(date, outChannel)
+  } catch (error) {
+    console.error('[Telegram news] Daily dispatch failed:', error)
+    news = { status: 'failed', error: String(error) }
+  }
   const sentDate = await getSetting('tg_sent_date', '')
   const sentHour = await getSetting('tg_sent_hour', '-1')
   const isDispatchHour = [0, 6, 12, 18].includes(hour)
@@ -47,6 +122,7 @@ export async function GET(req: Request) {
       skipped: true,
       reason: 'ساعت ارسال فرا نرسیده یا در این بازه قبلاً ارسال شده است.',
       tehranHour: hour,
+      news,
     })
   }
 
@@ -104,10 +180,12 @@ export async function GET(req: Request) {
       await setSetting('tg_sent_date', date)
       await setSetting('tg_sent_hour', String(hour))
     }
+    if (!sent) console.error('[Telegram prompts] Failed to send prompt:', prompt.id)
 
     return NextResponse.json({
-      ok: true,
+      ok: sent,
       sentSuccessfully: sent,
+      news,
       prompt: {
         id: prompt.id,
         slug: prompt.slug,
@@ -115,7 +193,7 @@ export async function GET(req: Request) {
         img: finalPhotoUrl,
         url: promptUrl,
       },
-    })
+    }, { status: sent ? 200 : 502 })
   } catch (err: any) {
     console.error('Telegram dispatch error:', err)
     return NextResponse.json({ ok: false, error: String(err?.message ?? err) }, { status: 500 })

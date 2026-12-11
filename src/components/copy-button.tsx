@@ -46,10 +46,10 @@ export default function CopyButton({
     <button
       onClick={handleCopy}
       type="button"
-      className={`relative inline-flex items-center justify-center gap-2 rounded-xl px-4 py-2 text-xs font-semibold tracking-wide transition-all duration-200 active:scale-95 ${
+      className={`relative inline-flex items-center justify-center gap-2 rounded-xl px-4 py-2 text-xs font-semibold tracking-wide transition-colors ${
         copied
-          ? 'border border-emerald-500/60 bg-emerald-500/15 text-emerald-400 shadow-[0_0_15px_rgba(16,185,129,0.25)]'
-          : 'border border-gold/40 bg-gold/10 text-gold hover:border-gold hover:bg-gold/20 hover:shadow-[0_0_12px_rgba(245,185,66,0.25)]'
+          ? 'border border-emerald-500/60 bg-emerald-500/15 text-emerald-300'
+          : 'border border-line bg-[#14110d] text-[var(--bronze-text)] hover:border-[var(--bronze-soft)] hover:bg-[rgba(184,151,90,0.1)]'
       }`}
     >
       <span className="text-sm">{copied ? '✓' : '📋'}</span>

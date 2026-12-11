@@ -1,0 +1,12 @@
+server {
+    server_name ocr.promptsfa.ir;
+    client_max_body_size 45m;
+
+    location / {
+        proxy_pass http://127.0.0.1:8001;
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_request_buffering off;
+        proxy_read_timeout 300s;
+    }
+}

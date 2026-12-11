@@ -76,9 +76,9 @@ export default async function RelatedPrompts({
   const related = seededShuffle(pool, monthlySeed).slice(0, 4)
 
   return (
-    <section className="mt-16 border-t border-line/60 pt-10">
+    <section className="section-divider mt-16 pt-10">
       <div className="flex items-center justify-between">
-        <h2 className="font-display text-lg font-bold text-gold-bright flex items-center gap-2">
+        <h2 className="font-display text-lg font-bold text-[var(--bronze-text)] flex items-center gap-2">
           <span>✨</span>
           <span>{L(locale, 'پیشنهادهای ویژه این ماه', 'Monthly Picks')}</span>
         </h2>
@@ -91,7 +91,7 @@ export default async function RelatedPrompts({
         {related.map((item) => {
           const promptHref = isEn ? `/en/prompts/${item.slug}` : `/prompts/${item.slug}`
           const title = isEn && item.titleEn ? item.titleEn : item.titleFa
-          const categoryName = isEn && item.category?.nameEn ? item.category.nameEn : item.category?.nameFa
+          const categoryName = (isEn && item.category?.nameEn ? item.category.nameEn : item.category?.nameFa)?.trim()
 
           // بررسی دقیق‌تر تصویر برای جلوگیری از کارت‌های سیاه (رشته خالی یا فاصله)
           const hasValidImage = item.img && typeof item.img === 'string' && item.img.trim().length > 0 && item.img !== 'null'
@@ -100,39 +100,42 @@ export default async function RelatedPrompts({
             <Link
               key={item.id}
               href={promptHref}
-              className="group relative flex flex-col overflow-hidden rounded-2xl border border-line/60 bg-[#120f0c] transition-all duration-300 hover:-translate-y-1 hover:border-gold/40 hover:shadow-xl hover:shadow-gold/5"
+              className="content-card group relative flex flex-col overflow-hidden rounded-2xl bg-[#14110d]"
             >
-              <div className="aspect-square w-full overflow-hidden bg-[#0a0806] relative">
+              <div className="relative aspect-square w-full overflow-hidden bg-[#14110d]">
                 {hasValidImage ? (
                   <SafeImg
                     src={item.img.trim()}
                     alt={title}
                     className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
                     loading="lazy"
+                    sizes="(max-width: 640px) 50vw, (max-width: 768px) 50vw, 25vw"
                   />
                 ) : null}
                 
                 {/* Fallback Icon */}
                 {!hasValidImage && <div className="grid h-full w-full place-items-center">
-                  <span className="text-3xl text-zinc-700">🎨</span>
+                  <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="var(--muted)" strokeWidth="1.5" className="h-8 w-8">
+                    <rect x="3" y="4" width="18" height="16" rx="2" />
+                    <circle cx="8.5" cy="9" r="1.5" />
+                    <path d="m21 15-5-5L5 20" strokeLinecap="round" strokeLinejoin="round" />
+                  </svg>
                 </div>}
 
                 {categoryName && (
-                  <span className="absolute top-2 right-2 rounded-md bg-black/60 backdrop-blur-md border border-white/10 px-2 py-0.5 text-[10px] font-medium text-amber-300">
+                  <span className="absolute top-2 right-2 rounded-md border border-line bg-black/70 px-2 py-0.5 text-[10px] font-medium text-[var(--bronze-text)]">
                     {categoryName}
                   </span>
                 )}
               </div>
 
               <div className="flex flex-1 flex-col justify-between p-3">
-                <p className="line-clamp-2 text-xs font-semibold text-zinc-200 group-hover:text-amber-300 transition-colors">
+                <p className="line-clamp-2 text-xs font-semibold text-zinc-200 group-hover:text-[var(--bronze-text)] transition-colors">
                   {title}
                 </p>
 
-                <div className="mt-3 flex items-center justify-between border-t border-white/5 pt-2 text-[10px] text-zinc-500">
-                  <span className="font-mono">
-                    {item.model || 'AI'}
-                  </span>
+                <div className="mt-3 flex items-center justify-between border-t border-line pt-2 text-[10px] text-zinc-500">
+                  <span className="font-mono">{item.model || 'AI'}</span>
                   
                   {/* نمایش همزمان ویو و لایک */}
                   <div className="flex items-center gap-2">

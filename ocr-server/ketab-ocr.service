@@ -1,0 +1,18 @@
+[Unit]
+Description=Ketab OCR service
+After=network.target
+
+[Service]
+User=ketab
+WorkingDirectory=/opt/ketab-service
+EnvironmentFile=/etc/ketab-ocr.env
+StateDirectory=ketab
+Environment=HOME=/var/lib/ketab
+Environment=HF_HOME=/var/lib/ketab/hf
+ExecStart=/opt/ketab/bin/uvicorn app:app --host 127.0.0.1 --port 8001 --workers 1
+Restart=on-failure
+MemoryMax=300M
+NoNewPrivileges=true
+
+[Install]
+WantedBy=multi-user.target

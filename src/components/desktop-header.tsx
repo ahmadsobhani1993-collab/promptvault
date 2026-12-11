@@ -87,7 +87,7 @@ export default function DesktopHeader({
   const userInitial = session?.user?.name ? session.user.name.charAt(0).toUpperCase() : 'U'
 
   return (
-    <header className="sticky top-0 z-40 border-b border-line/60 bg-[#070503]/85 backdrop-blur hidden md:block">
+    <header className="divider-bottom sticky top-0 z-40 bg-[#070503]/85 backdrop-blur hidden md:block">
       <div className="container-app flex h-16 items-center justify-between gap-4">
         {/* Right: logo + navigation */}
         <div className="flex items-center gap-6">
@@ -120,10 +120,10 @@ export default function DesktopHeader({
                         key={c.id}
                         href={localizedPath(locale, '/categories/' + c.slug)}
                         prefetch={false}
-                        className="group/cat flex flex-col items-center rounded-2xl border border-transparent bg-surface p-4 transition-all hover:-translate-y-1 hover:border-gold/40 hover:bg-gold/5 hover:shadow-lg"
+                        className="content-card group/cat flex flex-col items-center rounded-2xl bg-surface p-4"
                       >
-                        <div className="mb-3 flex h-14 w-14 items-center justify-center rounded-2xl bg-gradient-to-br from-gold/20 to-gold/5 text-3xl transition-transform duration-300 group-hover/cat:scale-110 group-hover/cat:rotate-3">
-                          <CategoryIcon name={c.icon} className="w-8 h-8 text-gold-bright" />
+                        <div className="mb-3 flex h-14 w-14 items-center justify-center rounded-2xl border border-line bg-white/[0.025] text-3xl">
+                          <CategoryIcon name={c.icon} className="w-8 h-8 text-[var(--bronze)]" />
                         </div>
                         <div className="text-sm font-bold text-ink text-center">
                           {locale === 'fa' ? c.nameFa : c.nameEn}
