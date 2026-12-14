@@ -18,12 +18,15 @@ The `/pdf-to-word` tool extracts selectable text with PDF.js and uses Persian/En
 
 The tool accepts PDFs up to 60 MB and 250 pages. It supports selecting a page range and fast, balanced, or high OCR resolution. It outputs editable text, headings, lists, and heuristically detected tables; it does not preserve embedded images or reproduce the original page layout exactly. OCR quality depends on scan quality, and first use downloads the OCR language data.
 
-The news importer is triggered by the Arvan server's scheduler, not by `vercel.json`. Configure `NEXT_PUBLIC_APP_URL` and `CRON_SECRET` in the Arvan scheduler environment, then run `npm run cron:ai-daily-news` every 15 minutes. The command sends the shared secret in an `Authorization: Bearer` header; do not put the secret in a URL or commit it to the repository.
+The AI news importer is triggered by the Arvan server's scheduler. Configure `NEXT_PUBLIC_APP_URL` and `CRON_SECRET` in the Arvan scheduler environment, then run `npm run cron:ai-daily-news` every 15 minutes.
+
+Telegram prompt and news dispatch runs at 00:00, 06:00, 12:00, and 18:00 Tehran time through the GitHub Actions workflow. Add a repository Actions secret named `CRON_SECRET` matching the Arvan app's secret. If using the Arvan scheduler instead, disable the GitHub Actions schedule and run `npm run cron:telegram` every 15 minutes; the endpoint only sends during those four windows. Use only one Telegram scheduler. Both commands send `CRON_SECRET` in an `Authorization: Bearer` header; do not put the secret in a URL or commit it to the repository.
 
 For a Linux crontab, use an entry like the following and replace the app path and secret. Keep the crontab private (`chmod 600`) or inject the variables from the scheduler's protected environment:
 
 ```cron
 */15 * * * * cd /path/to/app && NEXT_PUBLIC_APP_URL=https://promptsfa.ir CRON_SECRET='replace-with-a-long-random-secret' npm run cron:ai-daily-news >> /path/to/app/ai-daily-news-cron.log 2>&1
+*/15 * * * * cd /path/to/app && NEXT_PUBLIC_APP_URL=https://promptsfa.ir CRON_SECRET='replace-with-a-long-random-secret' npm run cron:telegram >> /path/to/app/telegram-cron.log 2>&1
 ```
 
 The API is also available for a manual check:

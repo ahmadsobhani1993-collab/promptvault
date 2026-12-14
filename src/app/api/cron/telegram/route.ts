@@ -49,8 +49,10 @@ type DailyNewsDispatch =
   | { status: 'failed'; articleId?: string; error?: string }
   | { status: 'sent'; articleId: string; slug: string }
 
-async function dispatchDailyNews(date: string, channel: string): Promise<DailyNewsDispatch> {
-  if ((await getSetting('tg_news_sent_date', '')) === date) {
+async function dispatchDailyNews(date: string, hour: number, channel: string): Promise<DailyNewsDispatch> {
+  const sentDate = await getSetting('tg_news_sent_date', '')
+  const sentHour = await getSetting('tg_news_sent_hour', '-1')
+  if (sentDate === date && sentHour === String(hour)) {
     return { status: 'already-sent' as const }
   }
 
@@ -66,7 +68,7 @@ async function dispatchDailyNews(date: string, channel: string): Promise<DailyNe
       tagFa: 'اخبار',
       ...(lastSentAt ? { createdAt: { gt: lastSentAt } } : {}),
     },
-    orderBy: { createdAt: 'desc' },
+    orderBy: { createdAt: lastSentAt ? 'asc' : 'desc' },
     select: { id: true, slug: true, titleFa: true, descFa: true, contentFa: true, createdAt: true },
   })
   if (!article) return { status: 'no-news' as const }
@@ -83,6 +85,7 @@ async function dispatchDailyNews(date: string, channel: string): Promise<DailyNe
   }
 
   await setSetting('tg_news_sent_date', date)
+  await setSetting('tg_news_sent_hour', String(hour))
   await setSetting('tg_news_last_article_at', article.createdAt.toISOString())
   return { status: 'sent' as const, articleId: article.id, slug: article.slug }
 }
@@ -98,23 +101,25 @@ export async function GET(req: Request) {
   const url = new URL(req.url)
   const isForceTest = url.searchParams.get('force') === 'true'
 
-  if (!isForceTest && !isCronAuthorized(req)) {
+  if (!isCronAuthorized(req)) {
     return NextResponse.json({ error: 'forbidden' }, { status: 403 })
   }
 
   const outChannel = process.env.TELEGRAM_OUTPUT || TG_ID
 
   const { hour, date } = tehranNow()
-  let news: Awaited<ReturnType<typeof dispatchDailyNews>>
-  try {
-    news = await dispatchDailyNews(date, outChannel)
-  } catch (error) {
-    console.error('[Telegram news] Daily dispatch failed:', error)
-    news = { status: 'failed', error: String(error) }
+  const isDispatchHour = [0, 6, 12, 18].includes(hour)
+  let news: Awaited<ReturnType<typeof dispatchDailyNews>> = { status: 'no-news' }
+  if (isDispatchHour) {
+    try {
+      news = await dispatchDailyNews(date, hour, outChannel)
+    } catch (error) {
+      console.error('[Telegram news] Dispatch failed:', error)
+      news = { status: 'failed', error: String(error) }
+    }
   }
   const sentDate = await getSetting('tg_sent_date', '')
   const sentHour = await getSetting('tg_sent_hour', '-1')
-  const isDispatchHour = [0, 6, 12, 18].includes(hour)
 
   if (!isForceTest && (!isDispatchHour || (sentDate === date && sentHour === String(hour)))) {
     return NextResponse.json({

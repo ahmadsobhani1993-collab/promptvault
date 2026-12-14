@@ -2,13 +2,21 @@
 
 on:
   schedule:
-    - cron: '15 */4 * * *'
+    - cron: '30 2,8,14,20 * * *'
   workflow_dispatch:
 
 jobs:
   dispatch:
     runs-on: ubuntu-latest
+    env:
+      CRON_SECRET: ${{ secrets.CRON_SECRET }}
     steps:
       - name: Trigger Clean Telegram Dispatch
         run: |
-          curl -sS -f "https://promptsfa.ir/api/cron/telegram?force=true"
+          if [ -z "$CRON_SECRET" ]; then
+            echo "::error::CRON_SECRET repository secret is not configured"
+            exit 1
+          fi
+          curl --fail-with-body -sS \
+            -H "Authorization: Bearer $CRON_SECRET" \
+            "https://promptsfa.ir/api/cron/telegram"
