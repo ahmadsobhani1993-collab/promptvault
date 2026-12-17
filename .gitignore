@@ -8,7 +8,15 @@ out
 .DS_Store
 .vercel
 .env*
+.dev.vars
 .whisper-token-secret
 .alignment-token-secret
 .aider*
 gemini-live-proxy/
+
+.open-next/
+.wrangler/
+**/.wrangler/
+.dev.vars
+**/.dev.vars
+.env.local

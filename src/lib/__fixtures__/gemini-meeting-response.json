@@ -1,0 +1,72 @@
+{
+  "object": "interaction",
+  "model": "gemini-3.5-transcribe",
+  "status": "completed",
+  "steps": [
+    {
+      "type": "model_output",
+      "content": [
+        {
+          "type": "text",
+          "text": "سلام دنیا این یک آزمون است",
+          "annotations": [
+            {
+              "start_index": 0,
+              "end_index": 4,
+              "text": "سلام",
+              "start_offset": "0.200s",
+              "end_offset": "0.600s",
+              "speaker": "spk:2",
+              "type": "word_info"
+            },
+            {
+              "start_index": 5,
+              "end_index": 10,
+              "text": "دنیا",
+              "start_offset": "0.600s",
+              "end_offset": "1.000s",
+              "speaker": "spk:2",
+              "type": "word_info"
+            },
+            {
+              "start_index": 11,
+              "end_index": 14,
+              "text": "این",
+              "start_offset": "2.600s",
+              "end_offset": "2.900s",
+              "speaker": "spk:0",
+              "type": "word_info"
+            },
+            {
+              "start_index": 15,
+              "end_index": 16,
+              "text": "یک",
+              "start_offset": "3.000s",
+              "end_offset": "3.200s",
+              "speaker": "spk:0",
+              "type": "word_info"
+            },
+            {
+              "start_index": 17,
+              "end_index": 21,
+              "text": "آزمون",
+              "start_offset": "4.800s",
+              "end_offset": "5.400s",
+              "speaker": "spk:0",
+              "type": "word_info"
+            },
+            {
+              "start_index": 22,
+              "end_index": 26,
+              "text": "آزمون",
+              "start_offset": "5.000s",
+              "end_offset": "5.500s",
+              "speaker": "spk:1",
+              "type": "word_info"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

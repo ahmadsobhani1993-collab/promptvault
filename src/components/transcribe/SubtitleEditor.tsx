@@ -14,6 +14,7 @@ import type { Seg, Snapshot, Preset } from './types'
 import { download as downloadSubtitleFile, toAss, toJson, toSrt, toTxt, toVtt } from '@/lib/subtitle'
 import { useLocale } from '@/lib/use-locale'
 import { L } from '@/lib/l'
+import { getTextDirection } from '@/lib/text-direction'
 
 const clone = <T,>(v: T): T => JSON.parse(JSON.stringify(v))
 const fmt = (t: number): string => `${Math.floor(t / 60)}:${Math.floor(t % 60).toString().padStart(2, '0')}`
@@ -75,7 +76,7 @@ export default function SubtitleEditor() {
   const canvasRef = useRef<HTMLCanvasElement>(null)
   const previewRef = useRef<HTMLDivElement>(null)
   const timelineScrollRef = useRef<HTMLDivElement>(null)
-  const dragRef = useRef<{ id: string; mode: 'move' | 'left' | 'right'; startX: number; start: number; end: number } | null>(null)
+  const dragRef = useRef<{ id: string; mode: 'move' | 'start' | 'end'; startX: number; start: number; end: number } | null>(null)
   const timelineScrubbingRef = useRef(false)
   const timelineDragMovedRef = useRef(false)
   const beforeDragRef = useRef<Snapshot | null>(null)
@@ -229,9 +230,15 @@ export default function SubtitleEditor() {
     const el = timelineScrollRef.current
     if (!el || !duration) return null
     const rect = el.getBoundingClientRect()
-    const localX = Math.max(0, Math.min(el.scrollWidth, clientX - rect.left + el.scrollLeft))
-    return (localX / Math.max(1, el.scrollWidth)) * duration
+    const contentX = Math.max(0, Math.min(el.scrollWidth, clientX - rect.left + el.scrollLeft))
+    const timelineX = isEn ? contentX : el.scrollWidth - contentX
+    return (timelineX / Math.max(1, el.scrollWidth)) * duration
   }
+
+  useEffect(() => {
+    const el = timelineScrollRef.current
+    if (el && !isEn) el.scrollLeft = el.scrollWidth - el.clientWidth
+  }, [duration, isEn, timelineZoom])
 
   const onTimelinePointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
     const el = timelineScrollRef.current
@@ -243,7 +250,7 @@ export default function SubtitleEditor() {
     if (time !== null) seek(time)
   }
 
-  const beginSegDrag = (id: string, mode: 'move' | 'left' | 'right', e: React.PointerEvent) => {
+  const beginSegDrag = (id: string, mode: 'move' | 'start' | 'end', e: React.PointerEvent) => {
     e.stopPropagation(); const seg = segments.find((s: any) => s.id === id); const el = timelineScrollRef.current
     if (!seg || !el || !duration) return
     timelineScrubbingRef.current = false
@@ -261,10 +268,11 @@ export default function SubtitleEditor() {
     }
     const drag = dragRef.current; const el = timelineScrollRef.current; if (!drag || !el || !duration) return
     if (Math.abs(e.clientX - drag.startX) > 2) timelineDragMovedRef.current = true
-    const delta = ((e.clientX - drag.startX) / Math.max(1, el.scrollWidth)) * duration
+    const direction = isEn ? 1 : -1
+    const delta = ((e.clientX - drag.startX) / Math.max(1, el.scrollWidth)) * duration * direction
     let start = drag.start, end = drag.end
     if (drag.mode === 'move') { const len = drag.end - drag.start; start = Math.max(0, Math.min(duration - len, drag.start + delta)); end = start + len }
-    else if (drag.mode === 'left') start = Math.max(0, Math.min(drag.end - 0.2, drag.start + delta))
+    else if (drag.mode === 'start') start = Math.max(0, Math.min(drag.end - 0.2, drag.start + delta))
     else end = Math.min(duration, Math.max(drag.start + 0.2, drag.end + delta))
     setSegments(prev => prev.map(s => s.id === drag.id ? { ...s, start, end } : s).sort((a: any, b: any) => a.start - b.start))
   }
@@ -555,19 +563,48 @@ export default function SubtitleEditor() {
 
   const handleTranslate = async (targetLang: 'fa' | 'en') => {
     if (!segments.length || translating) return
+    const translatableSegments = segments
+      .map((segment: any, index: number) => ({ segment, index }))
+      .filter(({ segment }) => String(segment.text ?? '').trim())
+    if (!translatableSegments.length) {
+      toastMsg(t('متنی برای ترجمه وجود ندارد.', 'There is no subtitle text to translate.'))
+      return
+    }
+
     setTranslating(true)
     try {
       const pad = (n: number, z = 2) => String(Math.floor(n)).padStart(z, '0')
       const time = (sec: number) => `${pad(sec / 3600)}:${pad((sec % 3600) / 60)}:${pad(sec % 60)},${String(Math.floor((sec % 1) * 1000)).padStart(3, '0')}`
-      const srt = segments.map((s: any, i: number) => `${i + 1}\n${time(s.start)} --> ${time(s.end)}\n${s.text}`).join('\n\n')
+      const srt = translatableSegments.map(({ segment }, i) => `${i + 1}\n${time(segment.start)} --> ${time(segment.end)}\n${segment.text}`).join('\n\n')
       const res = await fetch('/api/translate-srt', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ srtContent: srt, targetLang }) })
-      const data = await res.json()
-      if (!res.ok || data.error) throw new Error(t('ترجمه انجام نشد؛ دوباره تلاش کنید.', 'Translation failed. Please try again.'))
+      const responseText = await res.text()
+      let data: any
+      try { data = JSON.parse(responseText) } catch { data = { error: responseText.slice(0, 300) } }
+      if (!res.ok || data.error) {
+        const detail = typeof data.error === 'string' ? data.error.slice(0, 300) : ''
+        throw new Error(detail || t('ترجمه انجام نشد؛ دوباره تلاش کنید.', 'Translation failed. Please try again.'))
+      }
       if (!data.srt) throw new Error(t('پاسخ ترجمه خالی بود.', 'The translation response was empty.'))
-      const parsed = data.srt.trim().replace(/\r\n/g, '\n').split(/\n\s*\n/).map((b: string) => b.trim().split('\n').slice(2).join(' ').trim())
-      if (parsed.length !== segments.length) throw new Error(t('تعداد بخش‌های ترجمه با زیرنویس‌ها برابر نیست.', 'The number of translated captions does not match the original.'))
-      recordBefore(makeSnapshot()); setSegments(segments.map((seg: any, i: number) => ({ ...seg, text: parsed[i] || seg.text }))); toastMsg(t('ترجمه انجام شد.', 'Translation complete.'))
-    } catch { toastMsg(t('خطا در ترجمه؛ دوباره تلاش کنید.', 'Translation failed. Please try again.')) }
+      if (!Array.isArray(data.translations) || data.translations.length !== translatableSegments.length) {
+        throw new Error(t('تعداد بخش‌های ترجمه با زیرنویس‌ها برابر نیست.', 'The number of translated captions does not match the original.'))
+      }
+      const translatedByIndex = new Map<number, string>(
+        translatableSegments.map(({ index }, translationIndex) => [index, String(data.translations[translationIndex] ?? '').trim()])
+      )
+      if ([...translatedByIndex.values()].some((text) => !text)) {
+        throw new Error(t('بعضی از ترجمه‌ها خالی هستند.', 'Some translated captions are empty.'))
+      }
+      recordBefore(makeSnapshot())
+      setSegments(prev => prev.map((seg: any, index: number) => {
+        const text = translatedByIndex.get(index)
+        return text ? { ...seg, text, words: undefined } : seg
+      }))
+      toastMsg(t('ترجمه انجام شد.', 'Translation complete.'))
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error)
+      console.error('[Subtitle Translation]', message)
+      toastMsg(message)
+    }
     finally { setTranslating(false) }
   }
 
@@ -738,15 +775,19 @@ export default function SubtitleEditor() {
             </div>
             
             <div ref={timelineScrollRef} dir="ltr" onPointerDown={onTimelinePointerDown} onPointerMove={onTimelinePointerMove} onPointerUp={endSegDrag} onPointerCancel={endSegDrag} className="relative h-28 overflow-x-auto overflow-y-hidden rounded-xl bg-stone-950 overscroll-x-contain sm:h-24" style={{ scrollbarGutter: 'stable', touchAction: 'pan-x' }}>
-              <div className="relative h-full" style={{ width: `${timelineWidth}%`, minWidth: '100%' }}>
+              <div className="relative h-full" dir={isEn ? 'ltr' : 'rtl'} style={{ width: `${timelineWidth}%`, minWidth: '100%' }}>
                 <div className="pointer-events-none absolute inset-x-0 top-0 flex justify-between px-1 text-[8px] text-stone-600"><span>0:00</span><span>{fmt(duration)}</span></div>
                 <div className="pointer-events-none absolute inset-x-0 bottom-0 top-7 flex items-end gap-px px-1 opacity-25">
                   {waveform.map((v, i) => <span key={`wave-${i}`} className="min-w-[1px] flex-1 rounded-t bg-stone-300" style={{ height: `${Math.max(4, v * 100)}%` }} />)}
                 </div>
                 {segments.map((seg: any) => {
                   const safeId = seg.id || uid()
-                  const left = duration ? (seg.start / duration) * 100 : 0
+                  const startPosition = duration ? (seg.start / duration) * 100 : 0
                   const width = duration ? ((seg.end - seg.start) / duration) * 100 : 0
+                  const segmentPosition = { [isEn ? 'left' : 'right']: `${startPosition}%` }
+                  const startHandlePosition = isEn ? 'left-0 rounded-l' : 'right-0 rounded-r'
+                  const endHandlePosition = isEn ? 'right-0 rounded-r' : 'left-0 rounded-l'
+                  const textDirection = getTextDirection(seg.text, isEn ? 'ltr' : 'rtl')
                   const fast = readingSpeed(seg) > MAX_CPS
                   const selected = selectedSegId === seg.id
                   const isEditing = editingSegId === safeId
@@ -767,9 +808,9 @@ export default function SubtitleEditor() {
                         }
                       }}
                       className={`absolute bottom-2 top-7 rounded-lg border cursor-pointer ${selected ? 'border-amber-300 bg-amber-500/60' : 'border-amber-500/20 bg-amber-500/25'} ${fast ? 'ring-2 ring-red-500/80' : ''}`}
-                      style={{ left: `${left}%`, width: `${Math.max(width, 0.35)}%`, minWidth: 16 }}
+                      style={{ ...segmentPosition, width: `${Math.max(width, 0.35)}%`, minWidth: 16 }}
                     >
-                      <div onPointerDown={e => beginSegDrag(safeId, 'left', e)} onClick={e => e.stopPropagation()} className="absolute inset-y-0 left-0 z-20 w-4 touch-none cursor-ew-resize rounded-l bg-amber-400/70 sm:w-2" />
+                      <div onPointerDown={e => beginSegDrag(safeId, 'start', e)} onClick={e => e.stopPropagation()} className={`absolute inset-y-0 z-20 w-4 touch-none cursor-ew-resize bg-amber-400/70 sm:w-2 ${startHandlePosition}`} />
                       <div onPointerDown={e => beginSegDrag(safeId, 'move', e)} className="absolute inset-0 touch-none cursor-grab px-1 py-1 text-[9px] text-white active:cursor-grabbing">
                         {isEditing && !editingOnCanvas ? (
                           <textarea
@@ -787,32 +828,33 @@ export default function SubtitleEditor() {
                               if (e.key === 'Escape') setEditingSegId(null)
                             }}
                             onClick={e => e.stopPropagation()}
+                            dir={textDirection}
                             className="w-full h-full bg-black/80 text-[9px] text-white resize-none outline-none border border-amber-500/50 rounded p-0.5"
                             rows={2}
                           />
                         ) : (
                           <div onPointerDown={e => e.stopPropagation()} onClick={e => { e.stopPropagation(); if (timelineDragMovedRef.current) { timelineDragMovedRef.current = false; return }; setSelectedSegId(safeId); seek(getTimelineTime(e.clientX) ?? seg.start); if (editingSegId !== safeId) beforeEditRef.current = makeSnapshot(); setEditingOnCanvas(false); setEditingSegId(safeId) }} className="w-full h-full flex flex-col justify-center">
-                            <span className="block truncate">{seg.text}</span>
+                            <span dir={textDirection} className="block truncate">{seg.text}</span>
                             {fast && <span className="absolute bottom-0 right-1 text-[8px] text-red-300">CPS {readingSpeed(seg).toFixed(1)}</span>}
                           </div>
                         )}
                       </div>
-                      <div onPointerDown={e => beginSegDrag(safeId, 'right', e)} onClick={e => e.stopPropagation()} className="absolute inset-y-0 right-0 z-20 w-4 touch-none cursor-ew-resize rounded-r bg-amber-400/70 sm:w-2" />
+                      <div onPointerDown={e => beginSegDrag(safeId, 'end', e)} onClick={e => e.stopPropagation()} className={`absolute inset-y-0 z-20 w-4 touch-none cursor-ew-resize bg-amber-400/70 sm:w-2 ${endHandlePosition}`} />
                     </div>
                   )
                 })}
-                <div className="pointer-events-none absolute bottom-0 top-0 z-30 w-0.5 bg-amber-400" style={{ left: `${duration ? (currentTime / duration) * 100 : 0}%` }} />
+                <div className="pointer-events-none absolute bottom-0 top-0 z-30 w-0.5 bg-amber-400" style={{ [isEn ? 'left' : 'right']: `${duration ? (currentTime / duration) * 100 : 0}%` }} />
                 <button
                   type="button"
                   data-scrub-handle
                   aria-label={t('حرکت روی تایم‌لاین', 'Scrub timeline')}
                   title={`${fmt(currentTime)} / ${fmt(duration)}`}
                   className="absolute top-0 z-40 h-7 w-5 -translate-x-1/2 cursor-ew-resize touch-none rounded-t bg-amber-400/90 after:absolute after:bottom-0 after:left-1/2 after:h-0 after:w-0 after:-translate-x-1/2 after:border-x-[7px] after:border-t-[7px] after:border-x-transparent after:border-t-amber-400"
-                  style={{ left: `${duration ? (currentTime / duration) * 100 : 0}%` }}
+                  style={{ [isEn ? 'left' : 'right']: `${duration ? (currentTime / duration) * 100 : 0}%` }}
                 />
               </div>
             </div>
-            <div className="mt-2 flex items-center gap-2" dir="ltr">
+            <div className="mt-2 flex items-center gap-2" dir={isEn ? 'ltr' : 'rtl'}>
               <span className="shrink-0 font-mono text-[10px] text-stone-400">{fmt(currentTime)}</span>
               <input
                 type="range"
@@ -854,9 +896,9 @@ export default function SubtitleEditor() {
                     <button aria-label="Delete caption" onClick={() => deleteSeg(safeId)} className="rounded bg-red-500/10 px-1.5 py-1 text-[10px] text-red-400">✕</button>
                   </div>
                   {editingSegId === safeId && !editingOnCanvas ? (
-                    <textarea autoFocus dir="auto" value={seg.text} onChange={e => setSegments((prev: any[]) => prev.map(s => s.id === safeId ? { ...s, text: e.target.value } : s))} onBlur={() => { if (beforeEditRef.current) recordBefore(beforeEditRef.current); beforeEditRef.current = null; setEditingSegId(null) }} onKeyDown={e => { if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') { e.preventDefault(); (e.target as HTMLTextAreaElement).blur() } }} className="m-2 w-[calc(100%-1rem)] resize-none rounded-lg border border-amber-500/50 bg-black/50 p-2 text-xs outline-none" rows={3} />
+                    <textarea autoFocus dir={getTextDirection(seg.text, isEn ? 'ltr' : 'rtl')} value={seg.text} onChange={e => setSegments((prev: any[]) => prev.map(s => s.id === safeId ? { ...s, text: e.target.value } : s))} onBlur={() => { if (beforeEditRef.current) recordBefore(beforeEditRef.current); beforeEditRef.current = null; setEditingSegId(null) }} onKeyDown={e => { if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') { e.preventDefault(); (e.target as HTMLTextAreaElement).blur() } }} className={`m-2 w-[calc(100%-1rem)] resize-none rounded-lg border border-amber-500/50 bg-black/50 p-2 text-xs outline-none ${getTextDirection(seg.text, isEn ? 'ltr' : 'rtl') === 'ltr' ? 'text-left' : 'text-right'}`} rows={3} />
                   ) : (
-                    <button onClick={() => { beforeEditRef.current = makeSnapshot(); setEditingOnCanvas(false); setEditingSegId(safeId); setSelectedSegId(safeId) }} className="block w-full p-2 text-right text-xs leading-6 text-white/90" dir="auto">{seg.text}</button>
+                    <button onClick={() => { beforeEditRef.current = makeSnapshot(); setEditingOnCanvas(false); setEditingSegId(safeId); setSelectedSegId(safeId) }} className={`block w-full p-2 text-xs leading-6 text-white/90 ${getTextDirection(seg.text, isEn ? 'ltr' : 'rtl') === 'ltr' ? 'text-left' : 'text-right'}`} dir={getTextDirection(seg.text, isEn ? 'ltr' : 'rtl')}>{seg.text}</button>
                   )}
                 </div>
               )

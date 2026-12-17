@@ -36,3 +36,13 @@ curl -fsS -H "Authorization: Bearer $CRON_SECRET" "$NEXT_PUBLIC_APP_URL/api/cron
 ```
 
 Successful calls return whether an article was imported. Failures are logged by the application as `[AI Daily news import failed]`.
+
+## Persian audio transcription and meeting companion
+
+The `/transcribe` page supports the existing text-only transcription flow and meeting outputs. When diarization, summary, or task extraction is selected, audio is normalized in the browser to mono 16 kHz MP3 and uploaded once to the separate `gemini-meeting-proxy` Cloudflare Worker. Audio never passes through the Arvan application server or the existing `gemini-live-proxy` Worker. The Worker uses the existing `gemini-3.5-transcribe` model in verbatim diarization mode, sets `store: false`, applies a per-user rate limit, and deletes the temporary Gemini Files API object after processing. Meeting files over 30 minutes or over the feature-specific 8 MiB compact-audio limit are rejected.
+
+After transcription, users can review and rename/merge speakers, correct text, and reassign individual segments. Summary and task extraction run only after the user presses the analysis button; the transcript is sent through the existing server-side Gemini text-model path. Results can be copied or exported as Word. Audio and transcripts are not stored or application-logged.
+
+Configure `NEXT_PUBLIC_MEETING_TRANSCRIBE_URL` in the Arvan build environment to `https://gemini-meeting-proxy.ahmadsobhani1993.workers.dev/meeting-transcribe`. The Arvan app must set `MEETING_TOKEN_SECRET` (at least 32 characters) and include its exact public origin in `MEETING_ALLOWED_ORIGINS`. The separate meeting Worker requires the same token secret plus `GEMINI_API_KEY` and an exact allowed-origin list. For local Worker development, place these values in the ignored `worker-meeting-proxy/.dev.vars`, override the URL with `http://localhost:8787/meeting-transcribe`, and run `npm run dev` from `worker-meeting-proxy`.
+
+Before enabling this client in production, deploy `worker-meeting-proxy/index.js`; it expects MP3 and the `X-Audio-Duration` header, so an earlier deployed WAV-only version is not compatible. Verify the Worker URL and CORS allowlist against the production Arvan origin. The meeting Worker has its own `MEETING_RATE_LIMITER` binding in `worker-meeting-proxy/wrangler.toml`; use a unique rate-limit namespace ID for another Cloudflare account. Do not deploy or edit `worker-fix` when updating the meeting feature.

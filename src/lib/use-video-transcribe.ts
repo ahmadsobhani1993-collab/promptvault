@@ -3,6 +3,7 @@ import type { Seg } from './subtitle-studio'
 import { encodePcm16kWav, extractAudioWav16k, readPcm16kMonoWav } from './audio'
 import { useLocale } from '@/lib/use-locale'
 import { L } from '@/lib/l'
+import { getTextDirection } from '@/lib/text-direction'
 
 let segmentIdCounter = 0
 const generateSegmentId = (): string => {
@@ -12,6 +13,7 @@ const generateSegmentId = (): string => {
 
 type WordTimestamp = { word: string; start: number; end: number }
 type AlignmentResult = { words: WordTimestamp[]; language?: string; duration?: number }
+type TranscriptChunk = { text: string; startSample: number; endSample: number; language: 'fa' | 'en' }
 
 function requestAlignment(
   audio: Blob, 
@@ -186,7 +188,7 @@ export function useVideoTranscribe() {
       
       let transcript = ''
       let alignmentLanguage: 'fa' | 'en' = language === 'en' ? 'en' : 'fa'
-      const transcriptChunks: { text: string; startSample: number; endSample: number }[] = []
+      const transcriptChunks: TranscriptChunk[] = []
 
       for (let index = 0, start = 0; start < samples.length; index++, start += strideSamples) {
         if (!isCurrentOperation() || stopRef.current) return
@@ -263,11 +265,13 @@ export function useVideoTranscribe() {
         const chunkTranscript = String(result.text || '').trim()
         setProgress(Math.floor(chunkProgressStart + chunkProgressSpan))
         
-        if (language === 'auto' && /[\u0600-\u06FF]/.test(chunkTranscript)) alignmentLanguage = 'fa'
-        else if (language === 'auto' && /[a-z]/i.test(chunkTranscript)) alignmentLanguage = 'en'
+        const chunkLanguage: 'fa' | 'en' = language === 'auto'
+          ? getTextDirection(chunkTranscript, alignmentLanguage === 'en' ? 'ltr' : 'rtl') === 'rtl' ? 'fa' : 'en'
+          : language === 'en' ? 'en' : 'fa'
+        if (language === 'auto' && chunkTranscript) alignmentLanguage = chunkLanguage
         
         transcript = mergeTranscriptChunk(transcript, chunkTranscript)
-        transcriptChunks.push({ text: chunkTranscript, startSample: start, endSample: end })
+        transcriptChunks.push({ text: chunkTranscript, startSample: start, endSample: end, language: chunkLanguage })
       }
 
       if (!isCurrentOperation() || stopRef.current) return
@@ -330,7 +334,7 @@ export function useVideoTranscribe() {
           chunkCount: totalChunks,
           wavBytes: chunkWav.size,
           transcriptChars: chunk.text.length,
-          language: alignmentLanguage,
+          language: chunk.language,
         }))
         let alignment: AlignmentResult
         try {
@@ -338,7 +342,7 @@ export function useVideoTranscribe() {
             chunkWav,
             chunk.text,
             ticket,
-            alignmentLanguage,
+            chunk.language,
             ratio => {
               if (isCurrentOperation() && !stopRef.current) setProgress(52 + Math.round(((index + ratio) / totalChunks) * 43))
             },

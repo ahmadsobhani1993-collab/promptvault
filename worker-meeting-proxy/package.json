@@ -1,0 +1,10 @@
+{
+  "name": "gemini-meeting-proxy",
+  "private": true,
+  "scripts": {
+    "dev": "wrangler dev --config ./wrangler.toml --port 8787"
+  },
+  "devDependencies": {
+    "wrangler": "4.175.0"
+  }
+}

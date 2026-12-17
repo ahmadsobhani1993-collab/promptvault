@@ -1,0 +1,11 @@
+name = "gemini-meeting-proxy"
+main = "index.js"
+compatibility_date = "2024-09-01"
+
+[[ratelimits]]
+name = "MEETING_RATE_LIMITER"
+namespace_id = "738001"
+
+  [ratelimits.simple]
+  limit = 6
+  period = 60

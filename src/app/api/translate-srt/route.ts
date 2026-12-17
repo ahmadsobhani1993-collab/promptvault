@@ -1,6 +1,9 @@
 import { NextResponse } from 'next/server'
 import { generateText } from '@/lib/gemini'
 
+export const runtime = 'nodejs'
+export const maxDuration = 110
+
 type Cue = {
   header: string[]
   timing: string
@@ -63,15 +66,21 @@ ${JSON.stringify(cues.map((cue) => cue.text))}`
       throw new Error('تعداد ترجمه‌ها با تعداد زیرنویس‌ها برابر نیست؛ دوباره تلاش کنید.')
     }
 
-    const translatedSrt = cues.map((cue, index) => {
-      const translatedText = String(translations[index] ?? '').trim()
+    const translatedTexts = translations.map((translation, index) => {
+      const translatedText = String(translation ?? '').trim()
       if (!translatedText) throw new Error(`ترجمهٔ بخش ${index + 1} خالی است؛ دوباره تلاش کنید.`)
-      return [...cue.header, cue.timing, translatedText].join('\n')
+      return translatedText
+    })
+
+    const translatedSrt = cues.map((cue, index) => {
+      return [...cue.header, cue.timing, translatedTexts[index]].join('\n')
     }).join('\n\n')
 
-    return NextResponse.json({ srt: translatedSrt })
+    return NextResponse.json({ srt: translatedSrt, translations: translatedTexts })
   } catch (error: any) {
     console.error('[Translate API Error]:', error)
-    return NextResponse.json({ error: error.message || 'خطا در ترجمهٔ زیرنویس' }, { status: 500 })
+    const message = typeof error?.message === 'string' ? error.message : 'خطا در ترجمهٔ زیرنویس'
+    const status = message.startsWith('GEMINI_FAILED:') ? 502 : 500
+    return NextResponse.json({ error: message }, { status })
   }
 }

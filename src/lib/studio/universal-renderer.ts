@@ -1,5 +1,6 @@
 ﻿import { StudioSegment, StudioStyleConfig, WordTiming } from './unified-style'
 import { getAdjustedWordTimings, getAnimationState } from '@/lib/subtitle-studio'
+import { getTextDirection } from '@/lib/text-direction'
 import { drawWatermarks } from './watermark-renderer'
 
 interface RenderParams {
@@ -253,7 +254,8 @@ export function renderStudioFrame({
   const fontSpec = `${style.fontWeight} ${style.italic ? 'italic ' : ''}${calcFontSize}px "${style.fontFamily}", "Vazirmatn", -apple-system, sans-serif`
 
   ctx.font = fontSpec
-  ctx.direction = 'rtl'
+  const textDirection = getTextDirection(activeSegment.text)
+  ctx.direction = textDirection
   ctx.textBaseline = 'middle'
 
   const activeBoundX = style.contentFit === 'cover' ? 0 : vRect.drawX
@@ -317,15 +319,15 @@ export function renderStudioFrame({
   lines.forEach((line, lineIdx) => {
     const yPos = anchorY - ((lines.length - 1) * lineHeight) / 2 + lineIdx * lineHeight
 
-    let currentX = anchorX + line.width / 2
-    if (style.alignment === 'right') currentX = anchorX
-    if (style.alignment === 'left') currentX = anchorX + line.width
+    let currentX = textDirection === 'rtl' ? anchorX + line.width / 2 : anchorX - line.width / 2
+    if (style.alignment === 'right') currentX = textDirection === 'rtl' ? anchorX : anchorX - line.width
+    if (style.alignment === 'left') currentX = textDirection === 'rtl' ? anchorX + line.width : anchorX
 
     line.words.forEach((lw) => {
       const word = lw.text
       const wordW = lw.width
       const isCurrentActive = globalWordCounter === activeWordIdx
-      const drawWordCenterX = currentX - wordW / 2
+      const drawWordCenterX = currentX + (textDirection === 'rtl' ? -wordW / 2 : wordW / 2)
 
       if (isCurrentActive && style.hasActiveWordBg) {
         ctx.save()
@@ -365,7 +367,7 @@ export function renderStudioFrame({
       ctx.fillText(word, drawWordCenterX, yPos)
       ctx.restore()
 
-      currentX -= wordW + spaceWidth
+      currentX += (textDirection === 'rtl' ? -1 : 1) * (wordW + spaceWidth)
       globalWordCounter++
     })
   })

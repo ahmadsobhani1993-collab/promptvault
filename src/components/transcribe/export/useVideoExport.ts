@@ -744,6 +744,17 @@ export function useVideoExport(sourceFile?: File | Blob | null) {
               code = await ff.exec(copyArgs)
             }
 
+            if (typeof code === 'number' && code !== 0 && audioFileToUse) {
+              console.warn('[EXPORT] filtered audio mux failed; retrying AAC without an audio filter')
+              ffmpegLogs.length = 0
+              await ff.deleteFile(finalOutputName).catch(() => {})
+              const filterIndex = muxArgs.indexOf('-af')
+              const unfilteredMuxArgs = filterIndex >= 0
+                ? [...muxArgs.slice(0, filterIndex), ...muxArgs.slice(filterIndex + 2)]
+                : muxArgs
+              code = await ff.exec(unfilteredMuxArgs)
+            }
+
             if (typeof code === 'number' && code !== 0) {
               const details = ffmpegLogs.slice(-12).join('\n')
               console.error('[EXPORT] FFmpeg failed', { code, firstFailure, details })
